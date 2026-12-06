@@ -123,43 +123,46 @@ function buildHandMesh(THREE, spec, isLeft = true, baseObjId = 30) {
 }
 
 /**
- * Hair cap matching charter(1).png: rounded fuller crown + 5 distinct scalloped bangs
+ * Hair cap matching charter(1).png: full volume framing the temples down to ear tops + 6 smooth U-scalloped bangs
  */
 function buildSculptedHairGeometry(THREE) {
-  const geo = new THREE.SphereGeometry(0.204, 80, 48, 0, Math.PI * 2, 0, Math.PI * 0.74);
+  const geo = new THREE.SphereGeometry(0.214, 84, 52, 0, Math.PI * 2, 0, Math.PI * 0.78);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    const jawTaper = y < 0 ? 1.0 + y * 0.16 : 1.0;
-    x *= 0.90 * jawTaper;
-    z *= 0.91 * (y < 0 ? 1.0 + y * 0.14 : 1.0);
-    y *= 1.09; // Slightly fuller crown height
+    const jawTaper = y < 0 ? 1.0 + y * 0.14 : 1.0;
+    x *= 0.98 * jawTaper;
+    z *= 0.96 * (y < 0 ? 1.0 + y * 0.12 : 1.0);
+    y *= 1.04;
 
     const angle = Math.atan2(x, z);
     const frontFactor = Math.max(0, Math.cos(angle));
     const sideFactor = Math.pow(Math.sin(angle), 2);
     const backFactor = Math.max(0, -Math.cos(angle));
 
-    // Crisp 5 U-scalloped bangs across the forehead
-    const scallop = Math.abs(angle) < 1.05
-      ? -0.052 * Math.pow(Math.abs(Math.cos(angle * 4.8)), 0.7) * frontFactor
+    // 6 clean downward rounded bangs across forehead reaching down near brows
+    const inFront = Math.abs(angle) < 1.18;
+    const scallop = inFront
+      ? -0.044 * Math.pow(Math.abs(Math.cos(angle * 5.2)), 0.72) * frontFactor
       : 0.0;
 
+    // Hair wraps cleanly down to top of ears on temples/sides (0.015) and nape in back (-0.098)
     const targetMinY =
-      0.136 * frontFactor +
-      0.042 * sideFactor +
+      0.118 * frontFactor +
+      0.012 * sideFactor +
       -0.098 * backFactor +
       scallop;
 
     if (y < targetMinY) {
       y = targetMinY;
+      // Keep natural outer hair thickness flush against scalp without pinching inward
       const horizR = Math.hypot(x, z);
-      const targetR = Math.sqrt(Math.max(0.001, 0.186 * 0.186 - (y / 1.09) * (y / 1.09) * 0.8));
-      if (horizR > targetR) {
-        const s = targetR / horizR;
+      const maxR = Math.sqrt(Math.max(0.001, 0.205 * 0.205 - (y / 1.04) * (y / 1.04) * 0.75));
+      if (horizR > maxR) {
+        const s = maxR / horizR;
         x *= s;
         z *= s;
       }
@@ -177,44 +180,44 @@ export function buildHead(THREE, spec, expression = 'neutral', withHair = true, 
   const hairMat = createSoftCelMaterial(THREE, p.hair, '#362118');
   const headGroup = new THREE.Group();
 
-  // Slimmer, cleaner vertical oval head matching charter(1).png
-  const headGeo = new THREE.SphereGeometry(0.19, 48, 36);
+  // Friendly rounded head with broad soft cheeks & smooth U-jaw matching charter(1).png
+  const headGeo = new THREE.SphereGeometry(0.198, 48, 36);
   const pos = headGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    const jawTaper = y < 0 ? 1.0 + y * 0.22 : 1.0;
-    x *= 0.89 * jawTaper;
-    z *= 0.90 * (y < 0 ? 1.0 + y * 0.16 : 1.0);
-    y *= 1.06;
+    const jawTaper = y < 0 ? 1.0 + y * 0.14 : 1.0;
+    x *= 0.96 * jawTaper;
+    z *= 0.94 * (y < 0 ? 1.0 + y * 0.12 : 1.0);
+    y *= 1.02;
     pos.setXYZ(i, x, y, z);
   }
   headGeo.computeVertexNormals();
   headGroup.add(tagPart(new THREE.Mesh(headGeo, skinMat), 10));
 
-  // Neat ears
+  // Rounded ears sitting cleanly at eye-to-nose level
   const earGeo = new THREE.SphereGeometry(0.044, 20, 16);
-  earGeo.scale(0.6, 1.06, 0.48);
+  earGeo.scale(0.62, 1.06, 0.48);
   [-1, 1].forEach((side, idx) => {
     const ear = new THREE.Mesh(earGeo, skinMat);
-    ear.position.set(side * 0.17, -0.008, -0.008);
+    ear.position.set(side * 0.19, -0.008, -0.008);
     headGroup.add(tagPart(ear, 11 + idx));
   });
 
   if (withHair) {
     const hairGeo = buildSculptedHairGeometry(THREE);
     const hair = new THREE.Mesh(hairGeo, hairMat);
-    hair.position.set(0, 0.008, -0.004);
+    hair.position.set(0, 0.006, -0.003);
     headGroup.add(tagPart(hair, 15));
   }
 
-  // Soft oval cheek blushes positioned closely beneath outer eye corners
+  // Soft rosy cheek blushes beneath outer eye corners
   if (blushTex) {
     const bMat = new THREE.MeshBasicMaterial({ map: blushTex, transparent: true, depthWrite: false });
     [-1, 1].forEach((side) => {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.036), bMat);
-      b.position.set(side * 0.086, -0.044, 0.152);
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.038), bMat);
+      b.position.set(side * 0.102, -0.046, 0.162);
       b.rotation.y = side * 0.48;
       b.rotation.x = 0.08;
       b.userData.noOutline = true;
@@ -222,29 +225,29 @@ export function buildHead(THREE, spec, expression = 'neutral', withHair = true, 
     });
   }
 
-  // Gentle nose bump (soft from front, clean silhouette in 3/4 & profile)
+  // Gentle button nose (subtle soft shadow from front, rounded tip in profile)
   const noseGeo = new THREE.SphereGeometry(0.017, 18, 16);
-  noseGeo.scale(0.88, 0.96, 1.15);
+  noseGeo.scale(0.86, 0.92, 1.12);
   const nose = new THREE.Mesh(noseGeo, skinMat);
-  nose.position.set(0, -0.018, 0.172);
+  nose.position.set(0, -0.02, 0.186);
   headGroup.add(tagPart(nose, 10, true));
 
-  // Large forward-facing expressive eyes (closer together & subtle thin lash outline)
+  // Large warm friendly eyes (~1 eye-width apart, upper-left white dot)
   [-1, 1].forEach((side) => {
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(side * 0.054, 0.016, 0.163);
-    eyeGroup.rotation.y = side * 0.18;
+    eyeGroup.position.set(side * 0.068, 0.012, 0.175);
+    eyeGroup.rotation.y = side * 0.22;
 
     const border = new THREE.Mesh(
-      new THREE.CircleGeometry(0.0385, 28),
-      new THREE.MeshBasicMaterial({ color: '#452b22' })
+      new THREE.CircleGeometry(0.042, 28),
+      new THREE.MeshBasicMaterial({ color: '#38211a' })
     );
     border.scale.set(0.98, 1.02, 1);
     border.userData.noOutline = true;
     eyeGroup.add(border);
 
     const sclera = new THREE.Mesh(
-      new THREE.CircleGeometry(0.0368, 28),
+      new THREE.CircleGeometry(0.0402, 28),
       new THREE.MeshBasicMaterial({ color: p.eyeWhite })
     );
     sclera.scale.set(0.98, 1.02, 1);
@@ -252,109 +255,110 @@ export function buildHead(THREE, spec, expression = 'neutral', withHair = true, 
     sclera.userData.noOutline = true;
     eyeGroup.add(sclera);
 
-    const irisScale = expression === 'scared' || expression === 'uncanny_wide_smile' ? 0.56 : 1.0;
+    const irisScale = expression === 'scared' || expression === 'uncanny_wide_smile' ? 0.54 : 1.0;
     const iris = new THREE.Mesh(
-      new THREE.CircleGeometry(0.028 * irisScale, 24),
-      new THREE.MeshBasicMaterial({ color: '#592918' })
+      new THREE.CircleGeometry(0.0305 * irisScale, 24),
+      new THREE.MeshBasicMaterial({ color: '#542617' })
     );
     iris.position.z = 0.004;
     iris.userData.noOutline = true;
     eyeGroup.add(iris);
 
     const pupil = new THREE.Mesh(
-      new THREE.CircleGeometry(0.014 * irisScale, 20),
-      new THREE.MeshBasicMaterial({ color: p.eyePupil })
+      new THREE.CircleGeometry(0.0155 * irisScale, 20),
+      new THREE.MeshBasicMaterial({ color: '#170e0b' })
     );
     pupil.position.z = 0.006;
     pupil.userData.noOutline = true;
     eyeGroup.add(pupil);
 
     const spec = new THREE.Mesh(
-      new THREE.CircleGeometry(0.0062, 14),
+      new THREE.CircleGeometry(0.0068, 14),
       new THREE.MeshBasicMaterial({ color: '#ffffff' })
     );
-    spec.position.set(0.008, 0.009, 0.008);
+    spec.position.set(-0.007, 0.0095, 0.008);
     spec.userData.noOutline = true;
     eyeGroup.add(spec);
 
     headGroup.add(eyeGroup);
 
-    // Smooth dark-brown arched eyebrows
+    // Smooth thick dark-brown arched eyebrows framing each eye
     const browPts = [
-      new THREE.Vector3(-0.028, -0.005, 0),
-      new THREE.Vector3(0, 0.005, 0.003),
-      new THREE.Vector3(0.028, -0.004, 0),
+      new THREE.Vector3(-0.034, -0.006, 0),
+      new THREE.Vector3(0, 0.006, 0.004),
+      new THREE.Vector3(0.034, -0.005, 0),
     ];
     const browCurve = new THREE.CatmullRomCurve3(browPts);
-    const browGeo = new THREE.TubeGeometry(browCurve, 14, 0.0092, 8, false);
+    const browGeo = new THREE.TubeGeometry(browCurve, 16, 0.0108, 8, false);
     const brow = new THREE.Mesh(browGeo, hairMat);
     if (expression === 'scared') {
-      brow.position.set(side * 0.056, 0.072, 0.158);
+      brow.position.set(side * 0.068, 0.072, 0.172);
       brow.rotation.z = -side * 0.34;
     } else if (expression === 'uncanny_wide_smile') {
-      brow.position.set(side * 0.056, 0.082, 0.155);
+      brow.position.set(side * 0.068, 0.082, 0.168);
       brow.rotation.z = -side * 0.08;
     } else {
-      brow.position.set(side * 0.056, 0.068, 0.16);
-      brow.rotation.z = -side * 0.06;
+      brow.position.set(side * 0.068, 0.066, 0.174);
+      brow.rotation.z = -side * 0.05;
     }
-    brow.rotation.y = side * 0.2;
+    brow.rotation.y = side * 0.24;
     headGroup.add(tagPart(brow, 16, true));
   });
 
   // Mouths
   if (expression === 'scared') {
     const mBg = new THREE.Mesh(
-      new THREE.CircleGeometry(0.026, 20),
+      new THREE.CircleGeometry(0.028, 20),
       new THREE.MeshBasicMaterial({ color: '#451815' })
     );
-    mBg.scale.set(1.18, 0.78, 1);
-    mBg.position.set(0, -0.084, 0.16);
+    mBg.scale.set(1.22, 0.78, 1);
+    mBg.position.set(0, -0.086, 0.174);
     mBg.userData.noOutline = true;
     headGroup.add(mBg);
 
     const tongue = new THREE.Mesh(
-      new THREE.CircleGeometry(0.013, 16),
+      new THREE.CircleGeometry(0.014, 16),
       new THREE.MeshBasicMaterial({ color: '#cf5a5a' })
     );
-    tongue.position.set(0, -0.092, 0.162);
+    tongue.position.set(0, -0.094, 0.176);
     tongue.userData.noOutline = true;
     headGroup.add(tongue);
   } else if (expression === 'uncanny_wide_smile') {
     const smileW = new THREE.Mesh(
-      new THREE.CircleGeometry(0.068, 28, Math.PI, Math.PI),
+      new THREE.CircleGeometry(0.076, 28, Math.PI, Math.PI),
       new THREE.MeshBasicMaterial({ color: p.outline })
     );
     smileW.scale.set(1.32, 0.88, 1);
-    smileW.position.set(0, -0.05, 0.158);
+    smileW.position.set(0, -0.052, 0.173);
     smileW.userData.noOutline = true;
     headGroup.add(smileW);
 
     const teeth = new THREE.Mesh(
-      new THREE.CircleGeometry(0.060, 28, Math.PI, Math.PI),
+      new THREE.CircleGeometry(0.068, 28, Math.PI, Math.PI),
       new THREE.MeshBasicMaterial({ color: '#ffffff' })
     );
     teeth.scale.set(1.3, 0.8, 1);
-    teeth.position.set(0, -0.053, 0.161);
+    teeth.position.set(0, -0.055, 0.176);
     teeth.userData.noOutline = true;
     headGroup.add(teeth);
 
     headGroup.add(makeTubeSeam(THREE, [
-      new THREE.Vector3(-0.072, -0.074, 0.163),
-      new THREE.Vector3(0, -0.084, 0.168),
-      new THREE.Vector3(0.072, -0.074, 0.163),
-    ], 0.0018, p.outline));
-    [-0.04, -0.02, 0, 0.02, 0.04].forEach((tx) => {
+      new THREE.Vector3(-0.082, -0.078, 0.178),
+      new THREE.Vector3(0, -0.088, 0.183),
+      new THREE.Vector3(0.082, -0.078, 0.178),
+    ], 0.002, p.outline));
+    [-0.044, -0.022, 0, 0.022, 0.044].forEach((tx) => {
       headGroup.add(makeTubeSeam(THREE, [
-        new THREE.Vector3(tx, -0.055, 0.165),
-        new THREE.Vector3(tx, -0.096, 0.163),
-      ], 0.0014, p.outline));
+        new THREE.Vector3(tx, -0.058, 0.18),
+        new THREE.Vector3(tx, -0.102, 0.178),
+      ], 0.0015, p.outline));
     });
   } else {
+    // Gentle slightly wider calm smile matching charter(1).png
     headGroup.add(makeTubeSeam(THREE, [
-      new THREE.Vector3(-0.026, -0.064, 0.162),
-      new THREE.Vector3(0, -0.07, 0.169),
-      new THREE.Vector3(0.026, -0.064, 0.162),
+      new THREE.Vector3(-0.032, -0.068, 0.176),
+      new THREE.Vector3(0, -0.074, 0.184),
+      new THREE.Vector3(0.032, -0.068, 0.176),
     ], 0.0028, p.outline));
   }
 
