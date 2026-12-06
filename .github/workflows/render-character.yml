@@ -18,8 +18,8 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install Playwright
-        run: npm install --no-save playwright-core
+      - name: Install Playwright & FFmpeg
+        run: npm install --no-save playwright-core ffmpeg-static
 
       - name: Render Character Sheets and Turntable Video
         run: |
@@ -88,7 +88,7 @@ jobs:
             }
           })().catch((e) => { console.error(e); process.exit(1); });
           '
-          ffmpeg -y -framerate 24 -i /tmp/frames/frame_%03d.png -c:v libx264 -pix_fmt yuv420p character_designs/character_2_showcase.mp4
+          ./node_modules/ffmpeg-static/ffmpeg -y -framerate 24 -i /tmp/frames/frame_%03d.png -c:v libx264 -pix_fmt yuv420p character_designs/character_2_showcase.mp4
 
       - name: Upload rendered character sheets and video
         uses: actions/upload-artifact@v4
