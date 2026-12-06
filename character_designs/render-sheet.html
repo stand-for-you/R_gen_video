@@ -20,25 +20,25 @@
     }
     .labels-top-right {
       position: absolute;
-      top: 195px;
-      right: 42px;
+      top: 168px;
+      right: 26px;
       display: flex;
-      gap: 44px;
-      font-size: 20px;
+      gap: 20px;
+      font-size: 19px;
       font-weight: 600;
       color: #222;
       text-align: center;
     }
     .labels-top-right span {
-      width: 105px;
+      width: 106px;
       display: inline-block;
       line-height: 1.15;
     }
     .pov-box {
       position: absolute;
-      right: 36px;
-      bottom: 36px;
-      width: 310px;
+      right: 34px;
+      bottom: 34px;
+      width: 315px;
       height: 215px;
       border: 4px solid #1a1412;
       background: #e6e4e1;
@@ -71,7 +71,7 @@
 
   <div class="pov-box">
     <div class="pov-label">POV</div>
-    <canvas id="pov-canvas" width="310" height="215"></canvas>
+    <canvas id="pov-canvas" width="315" height="215"></canvas>
   </div>
 
   <script type="module">
@@ -81,7 +81,6 @@
     try {
       const spec = await fetch('./character-spec.json').then((r) => r.json());
 
-      // Main turnaround renderer
       const canvas = document.getElementById('main-canvas');
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(1920, 1080, false);
@@ -89,7 +88,6 @@
 
       const scene = new THREE.Scene();
 
-      // Orthographic camera for clean 2D-like turnaround sheet
       const aspect = 1920 / 1080;
       const frustumH = 2.35;
       const camera = new THREE.OrthographicCamera(
@@ -100,20 +98,20 @@
         0.1,
         50
       );
-      camera.position.set(0, 0.85, 8);
-      camera.lookAt(0, 0.85, 0);
+      camera.position.set(0, 0.92, 8);
+      camera.lookAt(0, 0.92, 0);
 
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
       dirLight.position.set(3, 6, 5);
       scene.add(dirLight);
-      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
 
-      // 4 Turnaround poses: Front, 3/4, Side Profile (left), Back
+      // 4 Turnaround poses shifted slightly left so top-right expressions have clean space
       const poses = [
-        { x: -1.42, rotY: 0 },
-        { x: -0.52, rotY: -Math.PI * 0.22 },
-        { x: 0.34, rotY: -Math.PI / 2 },
-        { x: 1.15, rotY: Math.PI },
+        { x: -1.52, rotY: 0 },
+        { x: -0.70, rotY: -Math.PI * 0.22 },
+        { x: 0.12, rotY: -Math.PI / 2 },
+        { x: 0.92, rotY: Math.PI },
       ];
 
       poses.forEach(({ x, rotY }) => {
@@ -123,13 +121,13 @@
         scene.add(char);
       });
 
-      // 3 Expression heads in top-right
+      // 3 Expression heads in top-right (bald icon heads matching charter(1).png)
       const gradientMap = createToonGradient(THREE);
       const expressions = ['neutral', 'scared', 'uncanny_wide_smile'];
       expressions.forEach((expr, i) => {
-        const head = buildHead(THREE, spec, gradientMap, expr);
-        head.scale.setScalar(0.44);
-        head.position.set(1.42 + i * 0.27, 1.72, 0);
+        const head = buildHead(THREE, spec, gradientMap, expr, false);
+        head.scale.setScalar(0.45);
+        head.position.set(1.42 + i * 0.275, 1.84, 0);
         scene.add(head);
       });
 
@@ -138,18 +136,18 @@
       // POV inset renderer
       const povCanvas = document.getElementById('pov-canvas');
       const povRenderer = new THREE.WebGLRenderer({ canvas: povCanvas, antialias: true, preserveDrawingBuffer: true });
-      povRenderer.setSize(310, 215, false);
+      povRenderer.setSize(315, 215, false);
       povRenderer.setClearColor(0xe6e4e1, 1);
 
       const povScene = new THREE.Scene();
-      const povCam = new THREE.PerspectiveCamera(50, 310 / 215, 0.1, 20);
+      const povCam = new THREE.PerspectiveCamera(50, 315 / 215, 0.1, 20);
       povCam.position.set(0, 0, 0.95);
       povCam.lookAt(0, 0, 0);
 
-      const povLight = new THREE.DirectionalLight(0xffffff, 1.4);
+      const povLight = new THREE.DirectionalLight(0xffffff, 1.35);
       povLight.position.set(2, 4, 3);
       povScene.add(povLight);
-      povScene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      povScene.add(new THREE.AmbientLight(0xffffff, 0.8));
 
       const hands = buildPOVHands(THREE, spec);
       povScene.add(hands);
