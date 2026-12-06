@@ -529,19 +529,19 @@ export function buildHorrorPOVScene(THREE, spec, poseName) {
     screen.userData.noOutline = true;
     scene.add(screen);
 
-    // Left & Right sleeved hands gripping left/right edges of phone cleanly
+    // Left & Right sleeved hands gripping outer left/right edges of phone cleanly
     [-1, 1].forEach((side, i) => {
       const arm = new THREE.Group();
-      arm.position.set(side * 0.062, -0.065, -0.335);
-      arm.rotation.z = side * 0.56;
-      arm.rotation.x = -0.22;
+      arm.position.set(side * 0.092, -0.068, -0.335);
+      arm.rotation.z = side * 0.42;
+      arm.rotation.x = -0.18;
 
       const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.058, 0.34, 18), sweaterMat);
       sleeve.position.set(0, -0.165, 0);
       arm.add(tagPart(sleeve, 60 + i));
 
       const hand = buildAdultHand(THREE, spec, side > 0, 40 + i * 10, 'relaxed');
-      hand.rotation.y = -side * 1.35;
+      hand.rotation.y = side * 1.45;
       arm.add(hand);
       scene.add(arm);
     });
