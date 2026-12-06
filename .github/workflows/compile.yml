@@ -294,9 +294,9 @@ jobs:
           ASSETS=(final/*.mp4 final/*.jpg final/*.png final/*.srt final/*.md final/*.txt final/*.json)
           echo "attaching ${#ASSETS[@]} file(s) to tag $TAG on $RELEASE_REPO"
           if gh release view "$TAG" -R "$RELEASE_REPO" > /dev/null 2>&1; then
-            gh release edit "$TAG" -R "$RELEASE_REPO" --title "$PREFIX" --notes-file /tmp/notes.md
+            gh release edit "$TAG" -R "$RELEASE_REPO" --title "$PREFIX" --notes-file /tmp/notes.md --latest
             gh release upload "$TAG" "${ASSETS[@]}" -R "$RELEASE_REPO" --clobber
           else
-            gh release create "$TAG" "${ASSETS[@]}" -R "$RELEASE_REPO" --title "$PREFIX" --notes-file /tmp/notes.md
+            gh release create "$TAG" "${ASSETS[@]}" -R "$RELEASE_REPO" --title "$PREFIX" --notes-file /tmp/notes.md --latest
           fi
           echo "released: ${{ github.server_url }}/$RELEASE_REPO/releases/tag/$TAG"
