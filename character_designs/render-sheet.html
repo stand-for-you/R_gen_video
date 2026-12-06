@@ -123,9 +123,13 @@
       renderer.clear();
       renderer.render(scene, camera);
 
-      // 3) Normal pass
+      // 3) Normal pass (omit normal edges for parts marked noNormalOutline, e.g., front nose)
       scene.traverse((obj) => {
         if (!obj.isMesh || obj.userData.noOutline) return;
+        if (obj.userData.noNormalOutline) {
+          obj.visible = false;
+          return;
+        }
         obj.material = normalMat;
       });
       renderer.setRenderTarget(normalRT);
@@ -133,10 +137,10 @@
       renderer.clear();
       renderer.render(scene, camera);
 
-      // Restore original materials
+      // Restore original materials & visibility
       scene.traverse((obj) => {
         if (!obj.isMesh) return;
-        if (obj.userData.noOutline) obj.visible = true;
+        if (obj.userData.noOutline || obj.userData.noNormalOutline) obj.visible = true;
         if (origMats.has(obj)) obj.material = origMats.get(obj);
       });
 
