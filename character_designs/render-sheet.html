@@ -21,7 +21,7 @@
     .labels-top-right {
       position: absolute;
       top: 176px;
-      right: 53px;
+      right: 33px;
       display: flex;
       gap: 0px;
       font-size: 19px;
@@ -187,6 +187,7 @@
 
             float inkMask = clamp(step(0.02, edgeId) + smoothstep(0.38, 0.55, edgeN), 0.0, 1.0);
             gl_FragColor = vec4(mix(base.rgb, uInk, inkMask), 1.0);
+            #include <colorspace_fragment>
           }
         `,
       });
@@ -244,10 +245,10 @@
 
       // Exact charter(1).png poses: Front, 3/4 facing RIGHT, Side Profile facing LEFT, Back
       const poses = [
-        { x: -1.42, rotY: 0 },
-        { x: -0.60, rotY: 0.44 },
-        { x: 0.22, rotY: -Math.PI / 2 },
-        { x: 0.96, rotY: Math.PI },
+        { x: -1.48, rotY: 0 },
+        { x: -0.68, rotY: 0.44 },
+        { x: 0.14, rotY: -Math.PI / 2 },
+        { x: 0.86, rotY: Math.PI },
       ];
 
       poses.forEach(({ x, rotY }) => {
@@ -262,7 +263,7 @@
       expressions.forEach((expr, i) => {
         const head = buildHead(THREE, spec, expr, false, blushTex);
         head.scale.setScalar(0.42);
-        head.position.set(1.18 + i * 0.25, 1.72, 0);
+        head.position.set(1.22 + i * 0.25, 1.72, 0);
         scene.add(head);
       });
 
