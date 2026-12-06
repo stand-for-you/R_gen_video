@@ -248,28 +248,28 @@
       renderer.setSize(1920, 1080, false);
 
       const scene = new THREE.Scene();
-      const frustumH = 0.62;
+      const frustumH = 0.78;
       const aspect = 1920 / 1080;
       const camera = new THREE.OrthographicCamera(
         (-frustumH * aspect) / 2, (frustumH * aspect) / 2,
         frustumH / 2, -frustumH / 2, 0.1, 20
       );
-      camera.position.set(0, -0.14, 5);
-      camera.lookAt(0, -0.14, 0);
+      camera.position.set(0, -0.17, 5);
+      camera.lookAt(0, -0.17, 0);
 
       // Left: Top-Down View pointing RIGHT
       const topHand = buildSleeveAndHandBlueprint(THREE, spec, true);
       topHand.rotation.z = -Math.PI / 2;
-      topHand.position.set(-0.22, 0.0, 0);
-      topHand.scale.setScalar(1.1);
+      topHand.position.set(-0.29, 0.0, 0);
+      topHand.scale.setScalar(0.95);
       scene.add(topHand);
 
       // Right: Side View pointing RIGHT (palm horizontal)
       const sideHand = buildSleeveAndHandBlueprint(THREE, spec, false);
       sideHand.rotation.z = -Math.PI / 2;
       sideHand.rotation.x = Math.PI / 2;
-      sideHand.position.set(0.32, 0.0, 0);
-      sideHand.scale.setScalar(1.1);
+      sideHand.position.set(0.39, 0.0, 0);
+      sideHand.scale.setScalar(0.95);
       scene.add(sideHand);
 
       renderWithInk(renderer, scene, camera, 1920, 1080, 0);

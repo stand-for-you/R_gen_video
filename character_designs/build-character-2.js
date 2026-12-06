@@ -111,47 +111,56 @@ export function buildAdultHand(THREE, spec, isRight = true, baseObjId = 40, bend
   const p = spec.palette;
   const skinMat = createAdultCelMaterial(THREE, p.skin, p.skinShadow);
   const group = new THREE.Group();
-  const s = isRight ? 1 : -1; // thumb on -X for right hand when palm faces -Z (dorsal +Z)
+  const s = isRight ? 1 : -1;
 
-  // Metacarpal palm (~10 cm long, ~8.2 cm wide, ~2.6 cm thick)
-  const palmGeo = new THREE.BoxGeometry(0.08, 0.095, 0.025);
-  // Round corners softly by using scaled sphere + box blend
-  const palmSphere = new THREE.SphereGeometry(0.052, 20, 16);
-  palmSphere.scale(0.82, 1.0, 0.28);
-  const palm = new THREE.Mesh(palmSphere, skinMat);
-  palm.position.set(0, 0.05, 0);
-  group.add(tagPart(palm, baseObjId));
+  // Sculpted trapezoidal anatomical palm (~10 cm long, wider at knuckles, narrower at wrist)
+  const palmGeo = new THREE.SphereGeometry(0.05, 24, 18);
+  const pPos = palmGeo.attributes.position;
+  for (let i = 0; i < pPos.count; i++) {
+    let x = pPos.getX(i);
+    let y = pPos.getY(i);
+    let z = pPos.getZ(i);
+    // Map y from [-0.05..0.05] to [0..0.10]
+    const ny = (y + 0.05) / 0.10; // 0 wrist .. 1 knuckles
+    const widthFactor = 0.64 + 0.24 * Math.sin(ny * Math.PI * 0.75);
+    x *= widthFactor;
+    z *= 0.26 * (1.0 - 0.15 * ny);
+    y = ny * 0.098;
+    pPos.setXYZ(i, x, y, z);
+  }
+  palmGeo.computeVertexNormals();
+  group.add(tagPart(new THREE.Mesh(palmGeo, skinMat), baseObjId));
 
   // Thumb (angled outward from lower palm)
   const thumbGroup = new THREE.Group();
-  thumbGroup.position.set(s * 0.036, 0.035, 0.004);
-  thumbGroup.rotation.z = -s * (bendProfile === 'spread' ? 0.65 : 0.42);
-  thumbGroup.rotation.x = bendProfile === 'grab' ? 0.45 : 0.15;
+  thumbGroup.position.set(s * 0.032, 0.03, 0.004);
+  thumbGroup.rotation.z = -s * (bendProfile === 'spread' ? 0.68 : 0.42);
+  thumbGroup.rotation.x = bendProfile === 'grab' ? 0.55 : 0.15;
 
-  const t1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.034, 6, 12), skinMat);
-  t1.position.set(0, 0.022, 0);
+  const t1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.032, 6, 12), skinMat);
+  t1.position.set(0, 0.02, 0);
   thumbGroup.add(tagPart(t1, baseObjId));
 
-  const t2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.026, 6, 12), skinMat);
-  t2.position.set(0, 0.052, bendProfile === 'grab' ? 0.008 : 0.002);
+  const t2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.025, 6, 12), skinMat);
+  t2.position.set(0, 0.048, bendProfile === 'grab' ? 0.008 : 0.002);
   t2.rotation.x = bendProfile === 'grab' ? 0.55 : 0.12;
   thumbGroup.add(tagPart(t2, baseObjId));
   group.add(thumbGroup);
 
   // 4 Fingers (index, middle, ring, pinky; ~8.6 cm max)
   const specs = [
-    { x: s * 0.029, len1: 0.042, len2: 0.034, r: 0.0092, spread: s * 0.16 },
-    { x: s * 0.010, len1: 0.048, len2: 0.038, r: 0.0096, spread: s * 0.04 },
-    { x: -s * 0.010, len1: 0.044, len2: 0.035, r: 0.0092, spread: -s * 0.07 },
-    { x: -s * 0.029, len1: 0.034, len2: 0.028, r: 0.0082, spread: -s * 0.18 },
+    { x: s * 0.028, len1: 0.042, len2: 0.034, r: 0.009, spread: s * 0.16 },
+    { x: s * 0.009, len1: 0.048, len2: 0.038, r: 0.0094, spread: s * 0.04 },
+    { x: -s * 0.010, len1: 0.044, len2: 0.035, r: 0.009, spread: -s * 0.07 },
+    { x: -s * 0.028, len1: 0.034, len2: 0.028, r: 0.008, spread: -s * 0.18 },
   ];
 
   specs.forEach((f, idx) => {
     const fGroup = new THREE.Group();
-    fGroup.position.set(f.x, 0.095, 0);
+    fGroup.position.set(f.x, 0.094, 0);
     fGroup.rotation.z = bendProfile === 'spread' ? -f.spread : -f.spread * 0.35;
-    const curl1 = bendProfile === 'grab' ? 0.58 : bendProfile === 'relaxed' ? 0.18 : 0.05;
-    const curl2 = bendProfile === 'grab' ? 0.72 : bendProfile === 'relaxed' ? 0.25 : 0.06;
+    const curl1 = bendProfile === 'grab' ? 0.65 : bendProfile === 'relaxed' ? 0.16 : 0.05;
+    const curl2 = bendProfile === 'grab' ? 0.78 : bendProfile === 'relaxed' ? 0.22 : 0.06;
     fGroup.rotation.x = curl1;
 
     const seg1 = new THREE.Mesh(new THREE.CapsuleGeometry(f.r, f.len1, 6, 10), skinMat);
@@ -161,7 +170,7 @@ export function buildAdultHand(THREE, spec, isRight = true, baseObjId = 40, bend
     const seg2Group = new THREE.Group();
     seg2Group.position.set(0, f.len1, 0);
     seg2Group.rotation.x = curl2;
-    const seg2 = new THREE.Mesh(new THREE.CapsuleGeometry(f.r * 0.88, f.len2, 6, 10), skinMat);
+    const seg2 = new THREE.Mesh(new THREE.CapsuleGeometry(f.r * 0.86, f.len2, 6, 10), skinMat);
     seg2.position.set(0, f.len2 * 0.5, 0);
     seg2Group.add(tagPart(seg2, baseObjId + 1 + idx));
 
@@ -181,24 +190,22 @@ export function buildAdultHead(THREE, spec) {
   const hairMat = createAdultCelMaterial(THREE, p.hair, p.hairShadow);
   const headGroup = new THREE.Group();
 
-  // Chiseled adult skull & square jaw (total height ~0.23 m + hair crown ~0.25 m)
-  const headGeo = new THREE.SphereGeometry(0.105, 44, 36);
+  // Chiseled adult skull & smooth tapered jaw (no sharp bottom cut)
+  const headGeo = new THREE.SphereGeometry(0.106, 44, 36);
   const pos = headGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    // Elongate vertically & square out jaw corners slightly
-    y *= 1.18;
+    y *= 1.19;
     if (y < 0) {
-      const t = Math.min(1, -y / 0.12);
-      x *= 0.82 + 0.06 * Math.cos(t * Math.PI * 0.5);
-      // Flat/chiseled chin base
-      if (y < -0.095) y = -0.095 - (y + 0.095) * 0.45;
+      const t = Math.min(1, -y / 0.125);
+      x *= 0.84 * (1.0 - 0.36 * t * t);
+      z *= 0.94 * (1.0 - 0.22 * t * t);
     } else {
-      x *= 0.85;
+      x *= 0.86;
+      z *= 0.96;
     }
-    z *= 0.96;
     pos.setXYZ(i, x, y, z);
   }
   headGeo.computeVertexNormals();
@@ -298,14 +305,14 @@ export function buildAdultCharacter(THREE, spec, showJoints = true) {
   const bootsMat = createAdultCelMaterial(THREE, p.boots, p.bootsShadow);
   const root = new THREE.Group();
 
-  // Head centered at y = 1.675 (top of hair reaches ~1.80 m!)
+  // Head centered at y = 1.66 (chin overlaps neck smoothly at y = 1.54, hair crown reaches 1.80!)
   const head = buildAdultHead(THREE, spec);
-  head.position.set(0, 1.675, 0);
+  head.position.set(0, 1.66, 0);
   root.add(head);
 
-  // Neck (y = 1.44 .. 1.56)
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.055, 0.13, 20), skinMat);
-  neck.position.set(0, 1.50, -0.005);
+  // Neck (y = 1.43 .. 1.58 — extends smoothly up inside jaw)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.056, 0.16, 20), skinMat);
+  neck.position.set(0, 1.505, -0.008);
   root.add(tagPart(neck, 20));
 
   // Torso (56 cm: y = 0.89 .. 1.45, 46 cm shoulders)
@@ -398,16 +405,16 @@ export function buildAdultCharacter(THREE, spec, showJoints = true) {
     shin.position.set(side * 0.088, 0.27, 0);
     root.add(tagPart(shin, 50));
 
-    // Leather Boot / Dress Shoe (27 cm long, y = 0 .. 0.075)
-    const bootUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.16, 10, 18), bootsMat);
+    // Leather Boot / Dress Shoe (shared objectId=55 so sole & heel merge seamlessly!)
+    const bootUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.165, 10, 18), bootsMat);
     bootUpper.rotation.x = Math.PI / 2;
-    bootUpper.scale.set(0.95, 0.66, 1.0);
-    bootUpper.position.set(side * 0.088, 0.036, 0.058);
+    bootUpper.scale.set(0.95, 0.65, 1.0);
+    bootUpper.position.set(side * 0.088, 0.036, 0.056);
     root.add(tagPart(bootUpper, 55 + idx));
 
-    const heel = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.022, 0.08), bootsMat);
-    heel.position.set(side * 0.088, 0.011, -0.018);
-    root.add(tagPart(heel, 57 + idx));
+    const heel = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.032, 0.21), bootsMat);
+    heel.position.set(side * 0.088, 0.016, 0.05);
+    root.add(tagPart(heel, 55 + idx));
   });
 
   // Glowing Orange Joint Markers matching charter_2_design.png
@@ -506,59 +513,60 @@ export function buildHorrorPOVScene(THREE, spec, poseName) {
     wall.userData.noOutline = true;
     scene.add(wall);
 
-    // Smartphone
+    // Smartphone centered between hands
     const phoneBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.11, 0.21, 0.012),
+      new THREE.BoxGeometry(0.095, 0.185, 0.012),
       createAdultCelMaterial(THREE, '#1e2226', '#101214')
     );
-    phoneBody.position.set(0, 0.02, -0.35);
+    phoneBody.position.set(0, 0.025, -0.34);
     scene.add(tagPart(phoneBody, 80));
 
     const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.096, 0.18),
+      new THREE.PlaneGeometry(0.082, 0.155),
       new THREE.MeshBasicMaterial({ color: '#dce6ef' })
     );
-    screen.position.set(0, 0.02, -0.343);
+    screen.position.set(0, 0.025, -0.333);
     screen.userData.noOutline = true;
     scene.add(screen);
 
-    // Left & Right sleeved hands gripping phone
+    // Left & Right sleeved hands actually gripping the phone sides!
     [-1, 1].forEach((side, i) => {
       const arm = new THREE.Group();
-      arm.position.set(side * 0.14, -0.14, -0.34);
-      arm.rotation.z = side * 0.65;
-      arm.rotation.x = -0.35;
+      arm.position.set(side * 0.072, -0.055, -0.335);
+      arm.rotation.z = side * 0.62;
+      arm.rotation.x = -0.22;
 
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.062, 0.34, 18), sweaterMat);
-      sleeve.position.set(0, -0.16, 0);
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.06, 0.34, 18), sweaterMat);
+      sleeve.position.set(0, -0.165, 0);
       arm.add(tagPart(sleeve, 60 + i));
 
       const hand = buildAdultHand(THREE, spec, side > 0, 40 + i * 10, 'grab');
-      hand.rotation.y = side * 1.1;
+      hand.rotation.y = side * 1.15;
       arm.add(hand);
       scene.add(arm);
     });
   } else if (poseName === 'brace_door') {
     const door = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8), bgMat);
-    door.position.set(0, 0, -0.65);
+    door.position.set(0, 0, -0.62);
     door.userData.noOutline = true;
     scene.add(door);
 
-    // Door panels
-    [-0.22, 0.22].forEach((px) => {
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.55, 0.02), trimMat);
-      panel.position.set(px, 0.05, -0.64);
-      scene.add(tagPart(panel, 90));
+    [-0.19, 0.19].forEach((px) => {
+      [0.14, -0.20].forEach((py) => {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.02), trimMat);
+        panel.position.set(px, py, -0.61);
+        scene.add(tagPart(panel, 90));
+      });
     });
 
     [-1, 1].forEach((side, i) => {
       const arm = new THREE.Group();
-      arm.position.set(side * 0.22, -0.12, -0.45);
-      arm.rotation.z = side * 0.25;
-      arm.rotation.x = -0.75;
+      arm.position.set(side * 0.17, -0.05, -0.38);
+      arm.rotation.z = side * 0.26;
+      arm.rotation.x = -0.58;
 
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.065, 0.36, 18), sweaterMat);
-      sleeve.position.set(0, -0.17, 0);
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.062, 0.38, 18), sweaterMat);
+      sleeve.position.set(0, -0.18, 0);
       arm.add(tagPart(sleeve, 60 + i));
 
       const hand = buildAdultHand(THREE, spec, side > 0, 40 + i * 10, 'spread');
@@ -567,24 +575,35 @@ export function buildHorrorPOVScene(THREE, spec, poseName) {
     });
   } else if (poseName === 'reach_grab') {
     const door = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8), bgMat);
-    door.position.set(0, 0, -0.65);
+    door.position.set(0, 0, -0.62);
     door.userData.noOutline = true;
     scene.add(door);
 
-    const knob = new THREE.Mesh(
-      new THREE.SphereGeometry(0.042, 16, 14),
-      createAdultCelMaterial(THREE, '#6b7785', '#3e4650')
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.02), trimMat);
+    panel.position.set(-0.18, 0.02, -0.61);
+    scene.add(tagPart(panel, 90));
+
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.055, 0.15, 0.01),
+      createAdultCelMaterial(THREE, '#5e6a77', '#353d45')
     );
-    knob.position.set(0.05, 0.01, -0.58);
-    scene.add(tagPart(knob, 91));
+    plate.position.set(0.08, -0.01, -0.59);
+    scene.add(tagPart(plate, 91));
+
+    const knob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.036, 16, 14),
+      createAdultCelMaterial(THREE, '#7c8a98', '#444e57')
+    );
+    knob.position.set(0.08, 0.02, -0.56);
+    scene.add(tagPart(knob, 92));
 
     const arm = new THREE.Group();
-    arm.position.set(0.12, -0.08, -0.46);
-    arm.rotation.z = 0.55;
-    arm.rotation.x = -0.82;
+    arm.position.set(0.08, -0.06, -0.44);
+    arm.rotation.z = 0.56;
+    arm.rotation.x = -0.68;
 
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.068, 0.40, 18), sweaterMat);
-    sleeve.position.set(0, -0.19, 0);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.064, 0.42, 18), sweaterMat);
+    sleeve.position.set(0, -0.20, 0);
     arm.add(tagPart(sleeve, 60));
 
     const hand = buildAdultHand(THREE, spec, true, 40, 'grab');
@@ -593,17 +612,17 @@ export function buildHorrorPOVScene(THREE, spec, poseName) {
   } else {
     // balance_wide
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.8), bgMat);
-    wall.position.set(0, 0, -0.7);
+    wall.position.set(0, 0, -0.66);
     wall.userData.noOutline = true;
     scene.add(wall);
 
     [-1, 1].forEach((side, i) => {
       const arm = new THREE.Group();
-      arm.position.set(side * 0.34, -0.10, -0.46);
-      arm.rotation.z = side * 0.42;
-      arm.rotation.x = -0.68;
+      arm.position.set(side * 0.25, -0.05, -0.39);
+      arm.rotation.z = side * 0.48;
+      arm.rotation.x = -0.56;
 
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.064, 0.42, 18), sweaterMat);
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.062, 0.42, 18), sweaterMat);
       sleeve.position.set(0, -0.20, 0);
       arm.add(tagPart(sleeve, 60 + i));
 
