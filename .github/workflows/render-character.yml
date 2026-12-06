@@ -1,0 +1,49 @@
+name: Render Coded Character
+
+on:
+  push:
+    branches: [work]
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout work branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Render character turnaround sheet
+        run: |
+          node -e '
+          const http = require("http");
+          const fs = require("fs");
+          const path = require("path");
+          const { execSync } = require("child_process");
+          const dir = path.resolve("character_designs");
+          const mime = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json" };
+          const server = http.createServer((req, res) => {
+            const file = path.join(dir, req.url === "/" ? "render-sheet.html" : req.url);
+            if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+            res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
+            fs.createReadStream(file).pipe(res);
+          });
+          server.listen(0, "127.0.0.1", () => {
+            const port = server.address().port;
+            try {
+              execSync(`google-chrome --headless --no-sandbox --disable-gpu --window-size=1920,1080 --virtual-time-budget=8000 --screenshot=${dir}/final_coded_character.png http://127.0.0.1:${port}/render-sheet.html`, { stdio: "inherit" });
+            } finally {
+              server.close();
+            }
+          });
+          '
+
+      - name: Upload rendered character sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: coded-character-renders
+          path: character_designs/final_coded_character.png

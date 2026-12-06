@@ -1,0 +1,81 @@
+{
+  "id": "charter_1",
+  "name": "Leo",
+  "version": "1.0.0",
+  "description": "Young boy in red pullover hoodie, slate-gray cuffed jeans, and white sneakers. Compatible with video_gen-3D-POV-plugin and video_gen-scroll-kaos-plugin.",
+  "palette": {
+    "skin": "#d69469",
+    "skinShadow": "#b5744c",
+    "blush": "#d97568",
+    "hair": "#472c21",
+    "eyeIris": "#4d271a",
+    "eyePupil": "#1a1210",
+    "eyeWhite": "#ffffff",
+    "hoodie": "#e82c2a",
+    "hoodieShadow": "#b81d1b",
+    "undershirt": "#f2f2f2",
+    "drawstring": "#f2f2f2",
+    "jeans": "#4d5961",
+    "jeansShadow": "#364047",
+    "sneakers": "#f5f5f5",
+    "sneakerSole": "#d9d9d9",
+    "outline": "#1a1412"
+  },
+  "expressions": ["neutral", "scared", "uncanny_wide_smile"],
+  "video_gen_3d_pov_plugin": {
+    "castEntry": {
+      "name": "Leo",
+      "role": "protagonist_or_npc",
+      "appearance": "Young boy with warm medium-tan skin and rosy circular cheek blushes",
+      "face": "Large round brown eyes with white specular dot, thick dark brown eyebrows, small rounded nose",
+      "hair": "Short dark brown hair with scalloped bangs across the forehead",
+      "clothing": "Bright red pullover hoodie with white drawstrings and white undershirt collar, dark slate-gray cuffed jeans, white low-top sneakers",
+      "proportions": "1:4.2 head-to-body ratio, stylized cel-shaded",
+      "personality": "Curious, easily startled",
+      "voice": { "tag": "you", "captionColor": "#e82c2a" },
+      "look": {
+        "skin": "#d69469",
+        "hair": "#472c21",
+        "top": "#e82c2a",
+        "bottom": "#4d5961",
+        "shoes": "#f5f5f5"
+      }
+    },
+    "fpsHands": {
+      "skin": "#d69469",
+      "sleeve": "#e82c2a",
+      "poses": [
+        "balance_wide",
+        "reach_grab",
+        "brace_door",
+        "push_punch",
+        "knock_open",
+        "hold_phone",
+        "brace_fall",
+        "grip_rail"
+      ]
+    }
+  },
+  "video_gen_scroll_kaos_plugin": {
+    "P3": {
+      "id": "leo",
+      "name": "Leo",
+      "sex": "M",
+      "age": 1,
+      "h": 1.48,
+      "skin": "#d69469",
+      "hair": "#472c21",
+      "hairStyle": "short_scalloped",
+      "eyeC": "#4d271a",
+      "jaw": "round",
+      "nose": "button",
+      "brow": "thick_arch",
+      "top": "hoodie",
+      "topC": "#e82c2a",
+      "bottom": "jeans_cuffed",
+      "botC": "#4d5961",
+      "shoeC": "#f5f5f5",
+      "acc": ["white_drawstrings", "cheek_blush"]
+    }
+  }
+}
