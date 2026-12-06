@@ -1,0 +1,302 @@
+name: Scroll Kaos Cloud Compiler
+
+# THE ONLY PLACE VIDEO IS RENDERED. Local rendering is switched off on purpose
+# (tools/render.sh refuses to run and points here), so every delivered video is made the same way.
+#
+#   plan      -> checks out the private source repo (stand-for-you/video_gen by default, on source_branch)
+#                using secrets.RELEASE_REPO_TOKEN, then ci/plan.py asks tools/targets.py which videos this
+#                story makes. A master longer than 3 minutes has already been cut into part videos by
+#                tools/split_plan.py, and every video - master or part - is given EXACTLY 20 render jobs.
+#   render    -> ONE dynamic matrix over all of those jobs, max-parallel 20.
+#                One matrix (not one job block per video) is what lets the number of part videos
+#                change with every story: a workflow cannot grow new job blocks at run time.
+#   repair    -> runs ONLY if a render job failed. ci/plan.py --missing lists the chunks that are not on disk,
+#                and this one runner re-renders exactly those, one at a time. render_part.sh has already
+#                retried each chunk three times by itself, so this catches what survived that.
+#   assemble  -> joins each video's 20 chunks, cuts the sound and the captions at the same instants,
+#                encodes, makes thumbnails + upload .md, runs the quality gate, uploads ONE package.
+#   release   -> publishes every video, thumbnail, .srt and the upload .md to a GitHub RELEASE tagged with
+#                the video name in the private release repository (stand-for-you/video_gen by default),
+#                so your story code and finished releases live ONLY in the private repo.
+#
+# Start it: Actions -> Scroll Kaos Cloud Compiler -> Run workflow on stand-for-you/R_gen_video, or:
+#   gh workflow run compile.yml -R stand-for-you/R_gen_video -f source_branch=main -f file_prefix=Night_Visitor -f target=all
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: 'Branch in private repo (stand-for-you/video_gen) to render'
+        required: true
+        default: 'main'
+      file_prefix:
+        description: 'File name prefix (letters, numbers, _ and -). Empty = the title in story/upload.json'
+        required: false
+        default: ''
+      target:
+        description: 'What to compile (all = every video this story makes)'
+        required: true
+        default: 'all'
+        type: choice
+        options: [all, long, reel, thumbs]
+      source_repo:
+        description: 'Private source repository (empty = vars.SOURCE_REPO or stand-for-you/video_gen)'
+        required: false
+        default: ''
+      release_repo:
+        description: 'Private release repository (empty = vars.RELEASE_REPO or stand-for-you/video_gen)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compile-${{ github.ref }}-${{ github.event.inputs.source_branch || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan 20 jobs per video
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      prefix: ${{ steps.plan.outputs.prefix }}
+      target: ${{ steps.plan.outputs.target }}
+      videos: ${{ steps.plan.outputs.videos }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.inputs.source_repo || vars.SOURCE_REPO || (github.repository == 'stand-for-you/R_gen_video' && 'stand-for-you/video_gen' || github.repository) }}
+          ref: ${{ github.event.inputs.source_branch || github.ref }}
+          token: ${{ secrets.RELEASE_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Make the plan
+        id: plan
+        env:
+          IN_PREFIX: ${{ github.event.inputs.file_prefix }}
+          IN_TARGET: ${{ github.event.inputs.target }}
+        run: |
+          python3 ci/plan.py --show >> "$GITHUB_OUTPUT"
+          echo "----- plan -----"
+          cut -c1-200 "$GITHUB_OUTPUT" | grep -E '^(prefix|target|jobs_per_video|videos)='
+
+  render:
+    name: ${{ matrix.video }} job ${{ matrix.i }}/20
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      # exactly 20 jobs per video; 20 at a time is also the free plan's concurrent-job limit
+      max-parallel: 20
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.inputs.source_repo || vars.SOURCE_REPO || (github.repository == 'stand-for-you/R_gen_video' && 'stand-for-you/video_gen' || github.repository) }}
+          ref: ${{ github.event.inputs.source_branch || github.ref }}
+          token: ${{ secrets.RELEASE_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+      - run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - run: bash ci/prepare.sh
+      - run: npx remotion browser ensure
+      - run: bash ci/render_part.sh "${{ matrix.comp }}" "${{ matrix.a }}" "${{ matrix.b }}" "${{ matrix.file }}" "${{ matrix.flags }}" "${{ matrix.skip }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.file }}
+          path: renders/${{ matrix.file }}*
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+
+  repair:
+    name: Re-render whatever failed
+    needs: [plan, render]
+    # only when something actually broke. A clean run skips this job entirely and costs nothing.
+    if: always() && needs.plan.result == 'success' && needs.render.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.inputs.source_repo || vars.SOURCE_REPO || (github.repository == 'stand-for-you/R_gen_video' && 'stand-for-you/video_gen' || github.repository) }}
+          ref: ${{ github.event.inputs.source_branch || github.ref }}
+          token: ${{ secrets.RELEASE_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - run: bash ci/prepare.sh
+      - run: npx remotion browser ensure
+      # bring down whatever DID succeed, so only the real gaps are re-rendered
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: renders
+          merge-multiple: true
+      - name: Re-render the missing chunks
+        run: |
+          set -e
+          python3 ci/plan.py --missing renders > /tmp/missing.txt
+          MISS=$(grep '^missing=' /tmp/missing.txt | cut -d= -f2-)
+          N=$(grep '^missing_count=' /tmp/missing.txt | cut -d= -f2)
+          echo "$N chunk(s) to repair"
+          if [ "$N" = "0" ]; then echo "nothing missing - the failures left no gap"; exit 0; fi
+          echo "$MISS" > /tmp/missing.json
+          python3 - <<'PY' > /tmp/repair.sh
+          import json
+          for j in json.load(open('/tmp/missing.json')):
+              print('bash ci/render_part.sh %s %d %d %s "%s" %d' % (j['comp'], j['a'], j['b'], j['file'], j['flags'], j['skip']))
+          PY
+          cat /tmp/repair.sh
+          # one at a time: a runner that already ran out of memory will not survive them in parallel
+          bash -e /tmp/repair.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-repaired
+          path: renders/*.mp4
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: warn
+
+  assemble:
+    name: Join chunks, encode, thumbnails, quality gate
+    needs: [plan, render, repair]
+    # runs when the renders are clean, OR when the repair job filled the gaps
+    if: always() && needs.plan.result == 'success' && (needs.render.result == 'success' || needs.render.result == 'skipped' || needs.repair.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.inputs.source_repo || vars.SOURCE_REPO || (github.repository == 'stand-for-you/R_gen_video' && 'stand-for-you/video_gen' || github.repository) }}
+          ref: ${{ github.event.inputs.source_branch || github.ref }}
+          token: ${{ secrets.RELEASE_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fontconfig file
+          pip install -q numpy pillow
+          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - run: bash ci/prepare.sh
+      - run: npx remotion browser ensure
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: renders
+          merge-multiple: true
+      - env:
+          PREFIX: ${{ needs.plan.outputs.prefix }}
+          TARGET: ${{ needs.plan.outputs.target }}
+        run: bash ci/assemble.sh "$PREFIX" "$TARGET"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scroll-kaos-${{ needs.plan.outputs.prefix }}
+          path: final/
+          retention-days: 14
+          if-no-files-found: warn
+
+  release:
+    name: Publish to Releases
+    needs: [plan, assemble]
+    if: always() && needs.assemble.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: scroll-kaos-${{ needs.plan.outputs.prefix }}
+          path: final
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN || github.token }}
+          HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN != '' }}
+          PREFIX: ${{ needs.plan.outputs.prefix }}
+          SOURCE_REPO_INPUT: ${{ github.event.inputs.source_repo }}
+          SOURCE_REPO_VAR: ${{ vars.SOURCE_REPO }}
+          SOURCE_BRANCH: ${{ github.event.inputs.source_branch || 'main' }}
+          RELEASE_REPO_INPUT: ${{ github.event.inputs.release_repo }}
+          RELEASE_REPO_VAR: ${{ vars.RELEASE_REPO }}
+        run: |
+          set -e
+          TAG="$PREFIX"
+          SOURCE_REPO="${SOURCE_REPO_INPUT:-$SOURCE_REPO_VAR}"
+          RELEASE_REPO="${RELEASE_REPO_INPUT:-$RELEASE_REPO_VAR}"
+          if [ -z "$SOURCE_REPO" ]; then
+            if [ "${{ github.repository }}" = "stand-for-you/R_gen_video" ]; then
+              SOURCE_REPO="stand-for-you/video_gen"
+            else
+              SOURCE_REPO="${{ github.repository }}"
+            fi
+          fi
+          if [ -z "$RELEASE_REPO" ]; then
+            if [ "${{ github.repository }}" = "stand-for-you/R_gen_video" ]; then
+              RELEASE_REPO="stand-for-you/video_gen"
+            else
+              RELEASE_REPO="${{ github.repository }}"
+            fi
+          fi
+          if [ "$RELEASE_REPO" != "${{ github.repository }}" ] && [ "$HAS_RELEASE_TOKEN" != "true" ]; then
+            echo "::error::RELEASE_REPO_TOKEN secret is required in ${{ github.repository }} to publish releases to $RELEASE_REPO"
+            exit 1
+          fi
+          ls -la final
+          # the release notes: what is in the package, and the numbers the quality gate measured
+          {
+            echo "## $PREFIX"
+            echo
+            echo "Rendered by the Scroll Kaos cloud compiler on \`${{ github.repository }}\` (source: \`$SOURCE_REPO@$SOURCE_BRANCH\`) - run [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+            echo
+            echo "### Files"
+            echo
+            for f in final/*; do
+              [ -f "$f" ] || continue
+              SZ=$(du -h "$f" | cut -f1)
+              echo "- \`$(basename "$f")\` ($SZ)"
+            done
+            if [ -f final/QUALITY_GATE.txt ]; then
+              echo
+              echo "### Quality gate"
+              echo
+              echo '```'
+              cat final/QUALITY_GATE.txt
+              echo '```'
+            fi
+          } > /tmp/notes.md
+          # every delivered file goes on the release: the videos, the thumbnails, the .srt files and the upload .md
+          shopt -s nullglob
+          ASSETS=(final/*.mp4 final/*.jpg final/*.png final/*.srt final/*.md final/*.txt final/*.json)
+          echo "attaching ${#ASSETS[@]} file(s) to tag $TAG on $RELEASE_REPO"
+          if gh release view "$TAG" -R "$RELEASE_REPO" > /dev/null 2>&1; then
+            gh release edit "$TAG" -R "$RELEASE_REPO" --title "$PREFIX" --notes-file /tmp/notes.md
+            gh release upload "$TAG" "${ASSETS[@]}" -R "$RELEASE_REPO" --clobber
+          else
+            gh release create "$TAG" "${ASSETS[@]}" -R "$RELEASE_REPO" --title "$PREFIX" --notes-file /tmp/notes.md
+          fi
+          echo "released: ${{ github.server_url }}/$RELEASE_REPO/releases/tag/$TAG"
