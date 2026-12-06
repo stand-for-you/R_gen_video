@@ -129,48 +129,43 @@ function buildHandMesh(THREE, spec, isLeft = true, baseObjId = 30) {
  * (no protruding balls in side profile, unified silhouette)
  */
 function buildSculptedHairGeometry(THREE) {
-  const geo = new THREE.SphereGeometry(0.242, 64, 40, 0, Math.PI * 2, 0, Math.PI * 0.72);
+  const geo = new THREE.SphereGeometry(0.240, 64, 40, 0, Math.PI * 2, 0, Math.PI * 0.72);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    // Match head egg-oval shape
-    const jawTaper = y < 0 ? 1.0 + y * 0.32 : 1.0;
-    x *= 0.96 * jawTaper;
-    z *= 0.94 * (y < 0 ? 1.0 + y * 0.22 : 1.0);
-    y *= 1.09;
+    const jawTaper = y < 0 ? 1.0 + y * 0.34 : 1.0;
+    x *= 0.955 * jawTaper;
+    z *= 0.935 * (y < 0 ? 1.0 + y * 0.22 : 1.0);
+    y *= 1.085;
 
-    // Sculpt hairline boundary:
-    // Front (z > 0): higher forehead with 5 smooth downward scalloped bangs
-    // Sides (around ears): arches up cleanly over ears with a small sideburn point
-    // Back (z < 0): drops cleanly to the nape
-    const angle = Math.atan2(x, z); // 0 = front (+Z), +-PI = back (-Z)
-    const frontFactor = Math.max(0, Math.cos(angle)); // 1 at front, 0 at sides/back
-    const sideFactor = Math.pow(Math.sin(angle), 2); // 1 at ears
-    const backFactor = Math.max(0, -Math.cos(angle)); // 1 at back
+    const angle = Math.atan2(x, z);
+    const frontFactor = Math.max(0, Math.cos(angle));
+    const sideFactor = Math.pow(Math.sin(angle), 2);
+    const backFactor = Math.max(0, -Math.cos(angle));
 
-    // Scalloped bangs across front forehead (5 lobes between angle -0.95..0.95)
-    const scallop = Math.abs(angle) < 1.05
-      ? -0.036 * Math.pow(Math.abs(Math.cos(angle * 4.8)), 0.75) * frontFactor
+    const scallop = Math.abs(angle) < 1.02
+      ? -0.032 * Math.pow(Math.abs(Math.cos(angle * 4.6)), 0.8) * frontFactor
       : 0.0;
 
-    // Target bottom Y of hairline around the head
     const targetMinY =
-      0.135 * frontFactor +
-      0.065 * sideFactor +
+      0.138 * frontFactor +
+      0.048 * sideFactor +
       -0.125 * backFactor +
       scallop;
 
     if (y < targetMinY) {
-      // Pull bottom edge up to the sculpted hairline while keeping flush to head shell
-      const t = (targetMinY - y) / 0.35;
       y = targetMinY;
-      // Slightly tuck the rim onto the scalp so there is zero gap
-      const shrink = 1.0 - Math.min(0.03, t * 0.02);
-      x *= shrink;
-      z *= shrink;
+      // Pull rim cleanly onto scalp radius at that height so it never flares outward
+      const horizR = Math.hypot(x, z);
+      const targetR = Math.sqrt(Math.max(0.001, 0.236 * 0.236 - (y / 1.085) * (y / 1.085)));
+      if (horizR > targetR) {
+        const s = targetR / horizR;
+        x *= s;
+        z *= s;
+      }
     }
 
     pos.setXYZ(i, x, y, z);
@@ -215,17 +210,6 @@ export function buildHead(THREE, spec, expression = 'neutral', withHair = true, 
     const hair = new THREE.Mesh(hairGeo, hairMat);
     hair.position.set(0, 0.008, -0.004);
     headGroup.add(tagPart(hair, 15));
-
-    // Small pointed sideburn tufts just in front of ears
-    [-1, 1].forEach((side) => {
-      const sbGeo = new THREE.ConeGeometry(0.02, 0.06, 12);
-      sbGeo.rotateX(Math.PI);
-      const sb = new THREE.Mesh(sbGeo, hairMat);
-      sb.position.set(side * 0.198, 0.025, 0.045);
-      sb.rotation.z = side * 0.12;
-      sb.scale.set(0.55, 1.0, 0.75);
-      headGroup.add(tagPart(sb, 15));
-    });
   }
 
   // Soft oval cheek blushes
@@ -241,12 +225,12 @@ export function buildHead(THREE, spec, expression = 'neutral', withHair = true, 
     });
   }
 
-  // Smooth protruding button nose
-  const noseGeo = new THREE.SphereGeometry(0.024, 18, 16);
-  noseGeo.scale(0.95, 1.08, 1.25);
+  // Smooth protruding button nose (shares head objectId=10 so front view stays soft, profile outlines cleanly)
+  const noseGeo = new THREE.SphereGeometry(0.021, 18, 16);
+  noseGeo.scale(0.92, 1.05, 1.28);
   const nose = new THREE.Mesh(noseGeo, skinMat);
-  nose.position.set(0, -0.022, 0.214);
-  headGroup.add(tagPart(nose, 18));
+  nose.position.set(0, -0.02, 0.214);
+  headGroup.add(tagPart(nose, 10));
 
   // Eyes (large warm brown irises matching charter(1).png)
   [-1, 1].forEach((side) => {
@@ -482,9 +466,9 @@ export function buildCharacter(THREE, spec, expression = 'neutral', blushTex = n
     root.add(armGroup);
   });
 
-  // Smooth Jeans Pelvis + Legs + Cuffs + Pocket Seams (slimmed Z depth so no back shelf)
-  const pelvisGeo = new THREE.CylinderGeometry(0.178, 0.168, 0.14, 28);
-  pelvisGeo.scale(1.0, 1.0, 0.54);
+  // Smooth Jeans Pelvis + Legs + Cuffs + Pocket Seams (shared objectId=50 at hip/leg join)
+  const pelvisGeo = new THREE.CylinderGeometry(0.175, 0.156, 0.14, 28);
+  pelvisGeo.scale(0.98, 1.0, 0.52);
   const pelvis = new THREE.Mesh(pelvisGeo, jeansMat);
   pelvis.position.set(0, 0.65, 0);
   root.add(tagPart(pelvis, 50));
@@ -515,7 +499,7 @@ export function buildCharacter(THREE, spec, expression = 'neutral', blushTex = n
     const legGeo = new THREE.CylinderGeometry(0.074, 0.06, 0.54, 24);
     const leg = new THREE.Mesh(legGeo, jeansMat);
     leg.position.set(side * 0.084, 0.345, 0);
-    root.add(tagPart(leg, 51 + idx));
+    root.add(tagPart(leg, 50));
 
     const cuffGeo = new THREE.CylinderGeometry(0.066, 0.066, 0.044, 24);
     const cuff = new THREE.Mesh(cuffGeo, jeansMat);
