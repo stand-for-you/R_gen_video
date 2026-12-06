@@ -289,11 +289,11 @@ export function buildHead(THREE, spec, expression = 'neutral', withHair = true, 
     });
   }
 
-  // Soft nose (smooth subtle bump from front, clear rounded profile from side/3-4)
-  const noseGeo = new THREE.SphereGeometry(0.017, 18, 16);
-  noseGeo.scale(0.84, 1.05, 1.05);
+  // Soft nose (smooth subtle bump from front, clear rounded projecting tip in profile & 3/4)
+  const noseGeo = new THREE.SphereGeometry(0.019, 18, 16);
+  noseGeo.scale(0.82, 0.96, 1.38);
   const nose = new THREE.Mesh(noseGeo, skinMat);
-  nose.position.set(0, -0.02, 0.188);
+  nose.position.set(0, -0.02, 0.197);
   headGroup.add(tagPart(nose, 10, true));
 
   // Textured warm expressive eyes (no heavy thick outer raccoon ring!)
@@ -477,14 +477,8 @@ export function buildCharacter(THREE, spec, expression = 'neutral', blushTex = n
     root.add(tagPart(ds, 25 + idx));
   });
 
-  // Relaxed A-pose sleeves & larger soft cartoon hands
+  // Relaxed A-pose sleeves & larger soft cartoon hands (no floating front armhole whiskers)
   [-1, 1].forEach((side, idx) => {
-    root.add(makeTubeSeam(THREE, [
-      new THREE.Vector3(side * 0.125, 1.21, 0.072),
-      new THREE.Vector3(side * 0.146, 1.13, 0.092),
-      new THREE.Vector3(side * 0.158, 1.04, 0.08),
-    ], 0.0024, p.outline));
-
     const armGroup = new THREE.Group();
     armGroup.position.set(side * 0.156, 1.21, 0);
     armGroup.rotation.z = side * 0.27;
@@ -501,7 +495,8 @@ export function buildCharacter(THREE, spec, expression = 'neutral', blushTex = n
 
     const hand = buildHandMesh(THREE, spec, side < 0, 30 + idx * 8);
     hand.position.set(0, -0.475, 0);
-    hand.rotation.y = side * 0.22;
+    // Angle palm ~45 deg toward camera so thumb & curved fingers read cleanly in Front, 3/4, and Back
+    hand.rotation.y = side * 0.78;
     armGroup.add(hand);
 
     root.add(armGroup);
