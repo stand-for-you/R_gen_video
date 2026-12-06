@@ -8,6 +8,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout work branch
         uses: actions/checkout@v4
@@ -17,29 +18,59 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Install Playwright
+        run: npm install --no-save playwright-core
+
       - name: Render character turnaround sheet
         run: |
           node -e '
           const http = require("http");
           const fs = require("fs");
           const path = require("path");
-          const { execSync } = require("child_process");
-          const dir = path.resolve("character_designs");
-          const mime = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json" };
-          const server = http.createServer((req, res) => {
-            const file = path.join(dir, req.url === "/" ? "render-sheet.html" : req.url);
-            if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-            res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
-            fs.createReadStream(file).pipe(res);
-          });
-          server.listen(0, "127.0.0.1", () => {
+          const { chromium } = require("playwright-core");
+
+          (async () => {
+            const dir = path.resolve("character_designs");
+            const mime = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json" };
+            const server = http.createServer((req, res) => {
+              const file = path.join(dir, req.url === "/" ? "render-sheet.html" : req.url);
+              if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+              res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
+              fs.createReadStream(file).pipe(res);
+            });
+            await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
             const port = server.address().port;
+
+            const browser = await chromium.launch({
+              executablePath: "/usr/bin/google-chrome",
+              headless: true,
+              args: [
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--use-gl=angle",
+                "--use-angle=swiftshader",
+                "--enable-webgl",
+                "--ignore-gpu-blocklist"
+              ]
+            });
+
             try {
-              execSync(`google-chrome --headless --no-sandbox --disable-gpu --window-size=1920,1080 --virtual-time-budget=8000 --screenshot=${dir}/final_coded_character.png http://127.0.0.1:${port}/render-sheet.html`, { stdio: "inherit" });
+              const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+              page.on("console", (msg) => console.log("[PAGE]", msg.type(), msg.text()));
+              page.on("pageerror", (err) => console.error("[PAGEERROR]", err));
+
+              await page.goto(`http://127.0.0.1:${port}/render-sheet.html`, { waitUntil: "networkidle" });
+              await page.waitForFunction(() => window.__RENDER_DONE__ === true || window.__RENDER_ERROR__, { timeout: 30000 });
+              const err = await page.evaluate(() => window.__RENDER_ERROR__ || null);
+              if (err) throw new Error("Render error: " + err);
+
+              await page.screenshot({ path: path.join(dir, "final_coded_character.png") });
+              console.log("Saved final_coded_character.png");
             } finally {
+              await browser.close();
               server.close();
             }
-          });
+          })().catch((e) => { console.error(e); process.exit(1); });
           '
 
       - name: Upload rendered character sheet

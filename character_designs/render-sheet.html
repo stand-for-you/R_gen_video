@@ -78,83 +78,88 @@
     import * as THREE from 'https://esm.sh/three@0.160.0';
     import { buildCharacter, buildHead, buildPOVHands, createToonGradient } from './build-character.js';
 
-    const spec = await fetch('./character-spec.json').then((r) => r.json());
+    try {
+      const spec = await fetch('./character-spec.json').then((r) => r.json());
 
-    // Main turnaround renderer
-    const canvas = document.getElementById('main-canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-    renderer.setSize(1920, 1080, false);
-    renderer.setClearColor(0xe6e4e1, 1);
+      // Main turnaround renderer
+      const canvas = document.getElementById('main-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(1920, 1080, false);
+      renderer.setClearColor(0xe6e4e1, 1);
 
-    const scene = new THREE.Scene();
+      const scene = new THREE.Scene();
 
-    // Orthographic camera for clean 2D-like turnaround sheet
-    const aspect = 1920 / 1080;
-    const frustumH = 2.35;
-    const camera = new THREE.OrthographicCamera(
-      (-frustumH * aspect) / 2,
-      (frustumH * aspect) / 2,
-      frustumH / 2,
-      -frustumH / 2,
-      0.1,
-      50
-    );
-    camera.position.set(0, 0.85, 8);
-    camera.lookAt(0, 0.85, 0);
+      // Orthographic camera for clean 2D-like turnaround sheet
+      const aspect = 1920 / 1080;
+      const frustumH = 2.35;
+      const camera = new THREE.OrthographicCamera(
+        (-frustumH * aspect) / 2,
+        (frustumH * aspect) / 2,
+        frustumH / 2,
+        -frustumH / 2,
+        0.1,
+        50
+      );
+      camera.position.set(0, 0.85, 8);
+      camera.lookAt(0, 0.85, 0);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    dirLight.position.set(3, 6, 5);
-    scene.add(dirLight);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+      dirLight.position.set(3, 6, 5);
+      scene.add(dirLight);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
 
-    // 4 Turnaround poses: Front, 3/4, Side Profile (left), Back
-    const poses = [
-      { x: -1.42, rotY: 0 },
-      { x: -0.52, rotY: -Math.PI * 0.22 },
-      { x: 0.34, rotY: -Math.PI / 2 },
-      { x: 1.15, rotY: Math.PI },
-    ];
+      // 4 Turnaround poses: Front, 3/4, Side Profile (left), Back
+      const poses = [
+        { x: -1.42, rotY: 0 },
+        { x: -0.52, rotY: -Math.PI * 0.22 },
+        { x: 0.34, rotY: -Math.PI / 2 },
+        { x: 1.15, rotY: Math.PI },
+      ];
 
-    poses.forEach(({ x, rotY }) => {
-      const char = buildCharacter(THREE, spec, 'neutral');
-      char.position.set(x, 0.0, 0);
-      char.rotation.y = rotY;
-      scene.add(char);
-    });
+      poses.forEach(({ x, rotY }) => {
+        const char = buildCharacter(THREE, spec, 'neutral');
+        char.position.set(x, 0.0, 0);
+        char.rotation.y = rotY;
+        scene.add(char);
+      });
 
-    // 3 Expression heads in top-right
-    const gradientMap = createToonGradient(THREE);
-    const expressions = ['neutral', 'scared', 'uncanny_wide_smile'];
-    expressions.forEach((expr, i) => {
-      const head = buildHead(THREE, spec, gradientMap, expr);
-      head.scale.setScalar(0.44);
-      head.position.set(1.42 + i * 0.27, 1.72, 0);
-      scene.add(head);
-    });
+      // 3 Expression heads in top-right
+      const gradientMap = createToonGradient(THREE);
+      const expressions = ['neutral', 'scared', 'uncanny_wide_smile'];
+      expressions.forEach((expr, i) => {
+        const head = buildHead(THREE, spec, gradientMap, expr);
+        head.scale.setScalar(0.44);
+        head.position.set(1.42 + i * 0.27, 1.72, 0);
+        scene.add(head);
+      });
 
-    renderer.render(scene, camera);
+      renderer.render(scene, camera);
 
-    // POV inset renderer
-    const povCanvas = document.getElementById('pov-canvas');
-    const povRenderer = new THREE.WebGLRenderer({ canvas: povCanvas, antialias: true, preserveDrawingBuffer: true });
-    povRenderer.setSize(310, 215, false);
-    povRenderer.setClearColor(0xe6e4e1, 1);
+      // POV inset renderer
+      const povCanvas = document.getElementById('pov-canvas');
+      const povRenderer = new THREE.WebGLRenderer({ canvas: povCanvas, antialias: true, preserveDrawingBuffer: true });
+      povRenderer.setSize(310, 215, false);
+      povRenderer.setClearColor(0xe6e4e1, 1);
 
-    const povScene = new THREE.Scene();
-    const povCam = new THREE.PerspectiveCamera(50, 310 / 215, 0.1, 20);
-    povCam.position.set(0, 0, 0.95);
-    povCam.lookAt(0, 0, 0);
+      const povScene = new THREE.Scene();
+      const povCam = new THREE.PerspectiveCamera(50, 310 / 215, 0.1, 20);
+      povCam.position.set(0, 0, 0.95);
+      povCam.lookAt(0, 0, 0);
 
-    const povLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    povLight.position.set(2, 4, 3);
-    povScene.add(povLight);
-    povScene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const povLight = new THREE.DirectionalLight(0xffffff, 1.4);
+      povLight.position.set(2, 4, 3);
+      povScene.add(povLight);
+      povScene.add(new THREE.AmbientLight(0xffffff, 0.75));
 
-    const hands = buildPOVHands(THREE, spec);
-    povScene.add(hands);
-    povRenderer.render(povScene, povCam);
+      const hands = buildPOVHands(THREE, spec);
+      povScene.add(hands);
+      povRenderer.render(povScene, povCam);
 
-    window.__RENDER_DONE__ = true;
+      window.__RENDER_DONE__ = true;
+    } catch (err) {
+      console.error(err);
+      window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+    }
   </script>
 </body>
 </html>
