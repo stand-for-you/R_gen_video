@@ -208,179 +208,170 @@ export function createAdultFaceTexture(THREE, spec) {
   // Subtle cheekbone & temple contour shading
   [-1, 1].forEach((side) => {
     const cheekGrad = ctx.createRadialGradient(
-      cx + side * 66, cy + 28, 6,
-      cx + side * 72, cy + 36, 48
+      cx + side * 66, cy + 32, 6,
+      cx + side * 72, cy + 40, 52
     );
-    cheekGrad.addColorStop(0, 'rgba(150, 98, 72, 0.34)');
+    cheekGrad.addColorStop(0, 'rgba(150, 98, 72, 0.36)');
     cheekGrad.addColorStop(1, 'rgba(150, 98, 72, 0)');
     ctx.fillStyle = cheekGrad;
     ctx.beginPath();
-    ctx.ellipse(cx + side * 68, cy + 32, 34, 48, side * 0.25, 0, Math.PI * 2);
+    ctx.ellipse(cx + side * 68, cy + 36, 36, 52, side * 0.25, 0, Math.PI * 2);
     ctx.fill();
 
     // Eye socket shadow
     const sockGrad = ctx.createRadialGradient(
-      cx + side * 34, cy - 12, 4,
-      cx + side * 34, cy - 10, 34
+      cx + side * 38, cy - 22, 4,
+      cx + side * 38, cy - 20, 38
     );
-    sockGrad.addColorStop(0, 'rgba(145, 92, 68, 0.32)');
+    sockGrad.addColorStop(0, 'rgba(145, 92, 68, 0.34)');
     sockGrad.addColorStop(1, 'rgba(145, 92, 68, 0)');
     ctx.fillStyle = sockGrad;
     ctx.beginPath();
-    ctx.arc(cx + side * 34, cy - 10, 32, 0, Math.PI * 2);
+    ctx.arc(cx + side * 38, cy - 20, 36, 0, Math.PI * 2);
     ctx.fill();
   });
 
   // Jawline & chin shadow
-  const jawGrad = ctx.createLinearGradient(0, cy + 72, 0, cy + 145);
+  const jawGrad = ctx.createLinearGradient(0, cy + 85, 0, cy + 165);
   jawGrad.addColorStop(0, 'rgba(140, 88, 64, 0)');
-  jawGrad.addColorStop(1, 'rgba(120, 72, 50, 0.45)');
+  jawGrad.addColorStop(1, 'rgba(115, 68, 48, 0.48)');
   ctx.fillStyle = jawGrad;
-  ctx.fillRect(cx - 120, cy + 70, 240, 85);
+  ctx.fillRect(cx - 125, cy + 82, 250, 90);
 
-  // Straight dark eyebrows (angled slightly down toward center, serious expression)
+  // Straight dark eyebrows (serious expression)
   ctx.strokeStyle = '#18181c';
   ctx.lineCap = 'round';
   [-1, 1].forEach((side) => {
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 7.5;
     ctx.beginPath();
-    ctx.moveTo(cx + side * 14, cy - 30);
-    ctx.quadraticCurveTo(cx + side * 36, cy - 37, cx + side * 58, cy - 29);
+    ctx.moveTo(cx + side * 15, cy - 42);
+    ctx.quadraticCurveTo(cx + side * 40, cy - 49, cx + side * 64, cy - 40);
     ctx.stroke();
 
-    // Brow furrow line
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.strokeStyle = 'rgba(70, 42, 30, 0.65)';
     ctx.beginPath();
-    ctx.moveTo(cx + side * 7, cy - 30);
-    ctx.lineTo(cx + side * 6, cy - 20);
+    ctx.moveTo(cx + side * 7, cy - 41);
+    ctx.lineTo(cx + side * 6, cy - 29);
     ctx.stroke();
     ctx.strokeStyle = '#18181c';
   });
 
-  // Realistic detailed almond eyes
+  // Realistic detailed almond eyes (slightly larger & clearer)
   [-1, 1].forEach((side) => {
-    const ex = cx + side * 34;
-    const ey = cy - 13;
+    const ex = cx + side * 38;
+    const ey = cy - 22;
 
-    // Upper eyelid crease
-    ctx.strokeStyle = 'rgba(85, 50, 36, 0.7)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(85, 50, 36, 0.72)';
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.moveTo(ex - 16, ey - 7);
-    ctx.quadraticCurveTo(ex, ey - 13, ex + 16, ey - 7);
+    ctx.moveTo(ex - 19, ey - 8);
+    ctx.quadraticCurveTo(ex, ey - 15, ex + 19, ey - 8);
     ctx.stroke();
 
-    // Eye white
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(ex - 16, ey + 1);
-    ctx.quadraticCurveTo(ex, ey - 10, ex + 16, ey + 1);
-    ctx.quadraticCurveTo(ex, ey + 9, ex - 16, ey + 1);
+    ctx.moveTo(ex - 19, ey + 1);
+    ctx.quadraticCurveTo(ex, ey - 12, ex + 19, ey + 1);
+    ctx.quadraticCurveTo(ex, ey + 11, ex - 19, ey + 1);
     ctx.closePath();
     ctx.fillStyle = '#eceae5';
     ctx.fill();
     ctx.clip();
 
-    // Iris & pupil
     ctx.fillStyle = '#33241e';
     ctx.beginPath();
-    ctx.arc(ex, ey, 7.2, 0, Math.PI * 2);
+    ctx.arc(ex, ey, 8.5, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#0f0b0a';
     ctx.beginPath();
-    ctx.arc(ex, ey, 3.8, 0, Math.PI * 2);
+    ctx.arc(ex, ey, 4.4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(ex - 2.2, ey - 2.2, 1.8, 0, Math.PI * 2);
+    ctx.arc(ex - 2.6, ey - 2.6, 2.0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Crisp upper & subtle lower lash line
     ctx.strokeStyle = '#111215';
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.moveTo(ex - 16, ey + 1);
-    ctx.quadraticCurveTo(ex, ey - 10, ex + 16, ey + 1);
+    ctx.moveTo(ex - 19, ey + 1);
+    ctx.quadraticCurveTo(ex, ey - 12, ex + 19, ey + 1);
     ctx.stroke();
 
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.5;
     ctx.strokeStyle = 'rgba(40, 26, 20, 0.65)';
     ctx.beginPath();
-    ctx.moveTo(ex - 14, ey + 2);
-    ctx.quadraticCurveTo(ex, ey + 9, ex + 14, ey + 2);
+    ctx.moveTo(ex - 16, ey + 2);
+    ctx.quadraticCurveTo(ex, ey + 11, ex + 16, ey + 2);
     ctx.stroke();
   });
 
   // Sculpted comic-ink nose bridge, nostril wings & under-nose shadow
-  ctx.fillStyle = 'rgba(135, 82, 58, 0.35)';
+  ctx.fillStyle = 'rgba(135, 82, 58, 0.36)';
   ctx.beginPath();
-  ctx.moveTo(cx + 3, cy - 18);
-  ctx.lineTo(cx + 8, cy + 25);
-  ctx.lineTo(cx + 1, cy + 28);
+  ctx.moveTo(cx + 3, cy - 26);
+  ctx.lineTo(cx + 9, cy + 28);
+  ctx.lineTo(cx + 1, cy + 32);
   ctx.closePath();
   ctx.fill();
 
   ctx.strokeStyle = '#3a2319';
-  ctx.lineWidth = 2.0;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(cx - 4, cy - 12);
-  ctx.lineTo(cx - 5, cy + 22);
+  ctx.moveTo(cx - 5, cy - 18);
+  ctx.lineTo(cx - 6, cy + 25);
   ctx.stroke();
 
-  // Nostril & tip line
   ctx.strokeStyle = '#251712';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(cx - 10, cy + 26);
-  ctx.quadraticCurveTo(cx - 5, cy + 30, cx, cy + 29);
-  ctx.quadraticCurveTo(cx + 5, cy + 30, cx + 10, cy + 26);
+  ctx.moveTo(cx - 12, cy + 29);
+  ctx.quadraticCurveTo(cx - 6, cy + 34, cx, cy + 33);
+  ctx.quadraticCurveTo(cx + 6, cy + 34, cx + 12, cy + 29);
   ctx.stroke();
 
   // Philtrum & structured serious mouth + lower lip shadow + chin cleft
-  ctx.strokeStyle = 'rgba(110, 65, 48, 0.5)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(110, 65, 48, 0.52)';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(cx - 3, cy + 34);
-  ctx.lineTo(cx - 2, cy + 44);
-  ctx.moveTo(cx + 3, cy + 34);
-  ctx.lineTo(cx + 2, cy + 44);
+  ctx.moveTo(cx - 4, cy + 40);
+  ctx.lineTo(cx - 2.5, cy + 52);
+  ctx.moveTo(cx + 4, cy + 40);
+  ctx.lineTo(cx + 2.5, cy + 52);
   ctx.stroke();
 
-  // Upper lip tint
-  ctx.fillStyle = 'rgba(150, 88, 72, 0.55)';
+  ctx.fillStyle = 'rgba(150, 88, 72, 0.58)';
   ctx.beginPath();
-  ctx.moveTo(cx - 19, cy + 52);
-  ctx.quadraticCurveTo(cx - 6, cy + 46, cx, cy + 49);
-  ctx.quadraticCurveTo(cx + 6, cy + 46, cx + 19, cy + 52);
-  ctx.lineTo(cx, cy + 54);
+  ctx.moveTo(cx - 22, cy + 61);
+  ctx.quadraticCurveTo(cx - 7, cy + 54, cx, cy + 58);
+  ctx.quadraticCurveTo(cx + 7, cy + 54, cx + 22, cy + 61);
+  ctx.lineTo(cx, cy + 63);
   ctx.closePath();
   ctx.fill();
 
-  // Mouth line
   ctx.strokeStyle = '#251613';
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.moveTo(cx - 20, cy + 52);
-  ctx.quadraticCurveTo(cx, cy + 55, cx + 20, cy + 52);
+  ctx.moveTo(cx - 23, cy + 61);
+  ctx.quadraticCurveTo(cx, cy + 64, cx + 23, cy + 61);
   ctx.stroke();
 
-  // Lower lip & chin shadow
-  ctx.strokeStyle = 'rgba(100, 56, 42, 0.75)';
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = 'rgba(100, 56, 42, 0.78)';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(cx - 11, cy + 62);
-  ctx.quadraticCurveTo(cx, cy + 65, cx + 11, cy + 62);
+  ctx.moveTo(cx - 13, cy + 72);
+  ctx.quadraticCurveTo(cx, cy + 76, cx + 13, cy + 72);
   ctx.stroke();
 
   ctx.strokeStyle = 'rgba(90, 52, 38, 0.55)';
-  ctx.lineWidth = 2.0;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(cx - 8, cy + 84);
-  ctx.quadraticCurveTo(cx, cy + 87, cx + 8, cy + 84);
+  ctx.moveTo(cx - 9, cy + 98);
+  ctx.quadraticCurveTo(cx, cy + 102, cx + 9, cy + 98);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(c);
@@ -489,15 +480,15 @@ export function buildAdultHead(THREE, spec) {
     headGroup.add(tagPart(ear, 11 + idx));
   });
 
-  // Layered textured dark swept hair with side-part & temple sideburns (matching charter_2_design.png)
-  const hairGeo = new THREE.SphereGeometry(0.115, 64, 44, 0, Math.PI * 2, 0, Math.PI * 0.76);
+  // Smooth swept hair crown (no pointy horn on top) & temple sideburns
+  const hairGeo = new THREE.SphereGeometry(0.114, 64, 44, 0, Math.PI * 2, 0, Math.PI * 0.76);
   const hPos = hairGeo.attributes.position;
   for (let i = 0; i < hPos.count; i++) {
     let x = hPos.getX(i);
     let y = hPos.getY(i);
     let z = hPos.getZ(i);
-    x *= 0.90;
-    y *= 1.22;
+    x *= 0.91;
+    y *= 1.18;
     z *= 1.01;
 
     const angle = Math.atan2(x, z);
@@ -505,16 +496,15 @@ export function buildAdultHead(THREE, spec) {
     const side = Math.pow(Math.sin(angle), 2);
     const back = Math.max(0, -Math.cos(angle));
 
-    // Side-parted swept waves on crown & natural hairline
-    const crownSweep = y > 0.06 ? 0.012 * Math.sin(angle * 3.0 + 0.6) : 0;
-    const partNotch = front * (angle > -0.25 && angle < 0.6 ? -0.016 * Math.cos((angle - 0.15) * 4.0) : 0.012);
-    const minY = 0.064 * front + 0.006 * side - 0.072 * back + partNotch;
+    const crownSweep = y > 0.05 ? 0.006 * Math.sin(angle * 2.0 + 0.5) : 0;
+    const partNotch = front * (angle > -0.25 && angle < 0.65 ? -0.022 * Math.cos((angle - 0.15) * 3.8) : 0.010);
+    const minY = 0.068 * front + 0.008 * side - 0.072 * back + partNotch;
 
     y += crownSweep;
     if (y < minY) {
       y = minY;
       const r = Math.hypot(x, z);
-      const maxR = 0.098;
+      const maxR = 0.097;
       if (r > maxR) {
         x *= maxR / r;
         z *= maxR / r;
@@ -526,15 +516,6 @@ export function buildAdultHead(THREE, spec) {
   const hair = new THREE.Mesh(hairGeo, hairMat);
   hair.position.set(0, 0.012, -0.005);
   headGroup.add(tagPart(hair, 15));
-
-  // Swept front hair lock volume on top-left & temple sideburns
-  const lockGeo = new THREE.SphereGeometry(0.056, 24, 18);
-  lockGeo.scale(1.25, 0.52, 0.75);
-  const lock = new THREE.Mesh(lockGeo, hairMat);
-  lock.position.set(-0.025, 0.105, 0.042);
-  lock.rotation.z = -0.22;
-  lock.rotation.x = 0.25;
-  headGroup.add(tagPart(lock, 15));
 
   [-1, 1].forEach((side) => {
     const sb = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.052, 10), hairMat);
@@ -677,7 +658,7 @@ export function buildAdultCharacter(THREE, spec, showJoints = true) {
       map: flareTex,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
     });
     const jointCoords = [
       [0, 1.50, 0.052], // neck

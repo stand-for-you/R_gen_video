@@ -143,9 +143,9 @@
       const normalMat = new THREE.MeshNormalMaterial();
 
       scene.traverse((obj) => {
-        if (!obj.isMesh) return;
-        origMats.set(obj, obj.material);
+        if (!obj.isMesh && !obj.isSprite) return;
         if (obj.userData.noOutline) { obj.visible = false; return; }
+        origMats.set(obj, obj.material);
         const id = obj.userData.objectId || 1;
         if (!idCache.has(id)) {
           idCache.set(id, new THREE.MeshBasicMaterial({
@@ -171,7 +171,7 @@
       renderer.render(scene, camera);
 
       scene.traverse((obj) => {
-        if (!obj.isMesh) return;
+        if (!obj.isMesh && !obj.isSprite) return;
         if (obj.userData.noOutline || obj.userData.noNormalOutline) obj.visible = true;
         if (origMats.has(obj)) obj.material = origMats.get(obj);
       });
