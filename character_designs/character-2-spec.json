@@ -1,0 +1,97 @@
+{
+  "id": "charter_2",
+  "name": "Ethan",
+  "version": "1.0.0",
+  "description": "180 cm realistic cel-shaded adult male in charcoal crewneck sweater, dark trousers, and leather boots. Compatible with video_gen-3D-POV-plugin (78-deg FPSHands) and video_gen-scroll-kaos-plugin (CAST3 P3 adult 7.2-head schema).",
+  "measurementsCm": {
+    "total": 180,
+    "head": 25,
+    "shoulders": 46,
+    "torso": 56,
+    "upperArm": 31,
+    "forearm": 27,
+    "hand": 19,
+    "palm": 10,
+    "fingers": 8.6,
+    "sleeve": 28,
+    "thigh": 43,
+    "shin": 39,
+    "foot": 27
+  },
+  "palette": {
+    "skin": "#dfb598",
+    "skinShadow": "#b68568",
+    "hair": "#1b1d22",
+    "hairShadow": "#101114",
+    "eyeIris": "#3a2e28",
+    "eyePupil": "#100d0c",
+    "eyeWhite": "#eceae6",
+    "lip": "#b88272",
+    "sweater": "#3e4247",
+    "sweaterShadow": "#26292e",
+    "trousers": "#24272c",
+    "trousersShadow": "#14161a",
+    "boots": "#1e2024",
+    "bootsShadow": "#0f1013",
+    "outline": "#0f1114",
+    "blueprintBg": "#192a38",
+    "blueprintGrid": "#284154",
+    "jointGlow": "#ffaa33"
+  },
+  "video_gen_3d_pov_plugin": {
+    "castEntry": {
+      "name": "Ethan",
+      "role": "protagonist",
+      "appearance": "180 cm adult male with fair-medium warm skin, sharp jawline, and dark swept hair",
+      "face": "Focused narrow almond eyes, straight nose, serious mouth, dark brows",
+      "hair": "Short textured dark charcoal-brown hair parted slightly on the side",
+      "clothing": "Fitted charcoal-gray long-sleeve sweater with ribbed cuffs, slim dark-charcoal jeans, black leather boots",
+      "proportions": "1:7.2 adult head-to-body ratio (180 cm)",
+      "personality": "Alert, tense, pragmatic",
+      "voice": { "tag": "you", "captionColor": "#aeb8c2" },
+      "look": {
+        "skin": "#dfb598",
+        "hair": "#1b1d22",
+        "top": "#3e4247",
+        "bottom": "#24272c",
+        "shoes": "#1e2024"
+      }
+    },
+    "fpsHands": {
+      "fov": 78,
+      "skin": "#dfb598",
+      "sleeve": "#3e4247",
+      "poses": [
+        "hold_phone",
+        "brace_door",
+        "reach_grab",
+        "balance_wide",
+        "push_punch",
+        "knock_open",
+        "brace_fall",
+        "grip_rail"
+      ]
+    }
+  },
+  "video_gen_scroll_kaos_plugin": {
+    "P3": {
+      "id": "ethan",
+      "name": "Ethan",
+      "sex": "M",
+      "age": 2,
+      "h": 1.80,
+      "skin": "#dfb598",
+      "hair": "#1b1d22",
+      "hairStyle": "short_parted",
+      "eyeC": "#3a2e28",
+      "jaw": "square",
+      "nose": "straight",
+      "brow": "straight_serious",
+      "top": "crewneck_longsleeve",
+      "topC": "#3e4247",
+      "bottom": "slim_jeans",
+      "botC": "#24272c",
+      "shoeC": "#1e2024"
+    }
+  }
+}

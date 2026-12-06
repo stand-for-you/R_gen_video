@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ethan — 180 cm Anatomical Blueprint</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1920px;
+      height: 1080px;
+      background: #172734;
+      font-family: 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      position: relative;
+      color: #f0f4f8;
+    }
+    #grid-canvas, #main-canvas, #overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      display: block;
+    }
+    #main-canvas { pointer-events: none; }
+    #overlay-svg { pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="grid-canvas" width="1920" height="1080"></canvas>
+  <canvas id="main-canvas" width="1920" height="1080"></canvas>
+
+  <svg id="overlay-svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <style>
+        .lbl { font-family: 'Arial Narrow', 'Segoe UI', sans-serif; font-weight: 700; font-size: 26px; fill: #eef3f7; letter-spacing: 0.5px; }
+        .ruler-lbl { font-family: 'Arial Narrow', 'Segoe UI', sans-serif; font-weight: 700; font-size: 27px; fill: #eef3f7; text-anchor: end; }
+        .dim { stroke: #d8e2ea; stroke-width: 2; fill: none; }
+        .tick { stroke: #d8e2ea; stroke-width: 2; }
+      </style>
+    </defs>
+
+    <!-- Baseline 0 CM -->
+    <line x1="280" y1="980" x2="1780" y2="980" stroke="#c8d6e2" stroke-width="2" />
+
+    <!-- Left Height Ruler: 180 CM = y 100 .. 0 CM = y 980 (scale = 880 / 180 = 4.8889 px/cm) -->
+    <line x1="175" y1="980" x2="175" y2="55" stroke="#eef3f7" stroke-width="3" />
+    <polygon points="175,40 167,62 183,62" fill="#eef3f7" />
+    <!-- Major ticks: 0, 47, 90, 144, 180 -->
+    <line x1="158" y1="980" x2="192" y2="980" class="tick" /><text x="145" y="989" class="ruler-lbl">0 CM</text>
+    <line x1="158" y1="750" x2="192" y2="750" class="tick" /><text x="145" y="759" class="ruler-lbl">47 CM</text>
+    <line x1="158" y1="540" x2="192" y2="540" class="tick" /><text x="145" y="549" class="ruler-lbl">90 CM</text>
+    <line x1="158" y1="276" x2="192" y2="276" class="tick" /><text x="145" y="285" class="ruler-lbl">144 CM</text>
+    <line x1="158" y1="100" x2="192" y2="100" class="tick" /><text x="145" y="109" class="ruler-lbl">180 CM</text>
+
+    <!-- 180 CM TOTAL left bracket -->
+    <line x1="330" y1="100" x2="330" y2="980" class="dim" />
+    <line x1="320" y1="100" x2="720" y2="100" class="dim" />
+    <line x1="320" y1="980" x2="460" y2="980" class="dim" />
+    <text x="315" y="545" class="lbl" transform="rotate(-90 315 545)" text-anchor="middle">180 CM TOTAL</text>
+
+    <!-- HEAD 25 CM (y 100..222) -->
+    <line x1="720" y1="100" x2="880" y2="100" class="dim" />
+    <line x1="720" y1="222" x2="880" y2="222" class="dim" />
+    <line x1="860" y1="100" x2="860" y2="222" class="dim" />
+    <text x="880" y="170" class="lbl">HEAD 25 CM</text>
+
+    <!-- SHOULDERS 46 CM (y 288) -->
+    <line x1="585" y1="276" x2="815" y2="276" class="dim" />
+    <text x="910" y="278" class="lbl">SHOULDERS 46 CM</text>
+
+    <!-- UPPER ARM / FOREARM / HAND -->
+    <line x1="825" y1="276" x2="890" y2="418" class="dim" />
+    <text x="900" y="348" class="lbl">UPPER ARM 31 CM</text>
+    <line x1="890" y1="418" x2="945" y2="545" class="dim" />
+    <text x="955" y="485" class="lbl">FOREARM 27 CM</text>
+    <line x1="945" y1="545" x2="975" y2="635" class="dim" />
+    <text x="985" y="595" class="lbl">HAND 19 CM</text>
+
+    <!-- THIGH 43 CM / SHIN 39 CM -->
+    <line x1="860" y1="545" x2="860" y2="750" class="dim" />
+    <text x="880" y="655" class="lbl">THIGH 43 CM</text>
+    <line x1="860" y1="750" x2="860" y2="940" class="dim" />
+    <text x="880" y="852" class="lbl">SHIN 39 CM</text>
+
+    <!-- TORSO 56 CM on Side Profile -->
+    <line x1="1270" y1="265" x2="1450" y2="265" class="dim" />
+    <line x1="1270" y1="540" x2="1450" y2="540" class="dim" />
+    <line x1="1290" y1="265" x2="1290" y2="540" class="dim" />
+    <text x="1275" y="395" class="lbl" text-anchor="end">TORSO</text>
+    <text x="1275" y="425" class="lbl" text-anchor="end">56 CM</text>
+
+    <!-- FOOT 27 CM below Side Profile -->
+    <line x1="1420" y1="1008" x2="1560" y2="1008" class="dim" />
+    <text x="1490" y="1042" class="lbl" text-anchor="middle">FOOT 27 CM</text>
+  </svg>
+
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0';
+    import { buildAdultCharacter } from './build-character-2.js';
+
+    // Draw blueprint grid background
+    const gCanvas = document.getElementById('grid-canvas');
+    const gCtx = gCanvas.getContext('2d');
+    gCtx.fillStyle = '#192a38';
+    gCtx.fillRect(0, 0, 1920, 1080);
+
+    // Subtle radial vignette
+    const vg = gCtx.createRadialGradient(960, 540, 200, 960, 540, 1100);
+    vg.addColorStop(0, 'rgba(42, 72, 95, 0.25)');
+    vg.addColorStop(1, 'rgba(10, 18, 26, 0.45)');
+    gCtx.fillStyle = vg;
+    gCtx.fillRect(0, 0, 1920, 1080);
+
+    // Fine 22px grid + major 110px grid
+    gCtx.strokeStyle = 'rgba(120, 175, 210, 0.10)';
+    gCtx.lineWidth = 1;
+    for (let x = 0; x <= 1920; x += 22) {
+      gCtx.beginPath(); gCtx.moveTo(x, 0); gCtx.lineTo(x, 1080); gCtx.stroke();
+    }
+    for (let y = 0; y <= 1080; y += 22) {
+      gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(1920, y); gCtx.stroke();
+    }
+    gCtx.strokeStyle = 'rgba(130, 190, 225, 0.22)';
+    for (let x = 0; x <= 1920; x += 110) {
+      gCtx.beginPath(); gCtx.moveTo(x, 0); gCtx.lineTo(x, 1080); gCtx.stroke();
+    }
+    for (let y = 0; y <= 1080; y += 110) {
+      gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(1920, y); gCtx.stroke();
+    }
+
+    function renderWithInk(renderer, scene, camera, width, height) {
+      const beautyRT = new THREE.WebGLRenderTarget(width, height, { samples: 4 });
+      const idRT = new THREE.WebGLRenderTarget(width, height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      const normalRT = new THREE.WebGLRenderTarget(width, height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+
+      renderer.setRenderTarget(beautyRT);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      const origMats = new Map();
+      const idCache = new Map();
+      const normalMat = new THREE.MeshNormalMaterial();
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        origMats.set(obj, obj.material);
+        if (obj.userData.noOutline) { obj.visible = false; return; }
+        const id = obj.userData.objectId || 1;
+        if (!idCache.has(id)) {
+          idCache.set(id, new THREE.MeshBasicMaterial({
+            color: new THREE.Color(((id * 41) % 255) / 255, ((id * 97) % 255) / 255, ((id * 151) % 255) / 255)
+          }));
+        }
+        obj.material = idCache.get(id);
+      });
+
+      renderer.setRenderTarget(idRT);
+      renderer.setClearColor(0x000000, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh || obj.userData.noOutline) return;
+        if (obj.userData.noNormalOutline) { obj.visible = false; return; }
+        obj.material = normalMat;
+      });
+      renderer.setRenderTarget(normalRT);
+      renderer.setClearColor(0x8080ff, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (obj.userData.noOutline || obj.userData.noNormalOutline) obj.visible = true;
+        if (origMats.has(obj)) obj.material = origMats.get(obj);
+      });
+
+      const postScene = new THREE.Scene();
+      const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const compMat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: {
+          tBeauty: { value: beautyRT.texture },
+          tId: { value: idRT.texture },
+          tNormal: { value: normalRT.texture },
+          uTexel: { value: new THREE.Vector2(1.45 / width, 1.45 / height) },
+          uInk: { value: new THREE.Color('#0c0e11') },
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+        fragmentShader: `
+          uniform sampler2D tBeauty, tId, tNormal;
+          uniform vec2 uTexel;
+          uniform vec3 uInk;
+          varying vec2 vUv;
+          void main() {
+            vec4 base = texture2D(tBeauty, vUv);
+            vec3 idC = texture2D(tId, vUv).rgb;
+            vec3 nC = texture2D(tNormal, vUv).rgb;
+            float edgeId = 0.0, edgeN = 0.0;
+            vec2 o[4];
+            o[0] = vec2(uTexel.x, 0.0); o[1] = vec2(-uTexel.x, 0.0);
+            o[2] = vec2(0.0, uTexel.y); o[3] = vec2(0.0, -uTexel.y);
+            for (int i = 0; i < 4; i++) {
+              edgeId = max(edgeId, length(idC - texture2D(tId, vUv + o[i]).rgb));
+              edgeN = max(edgeN, length(nC - texture2D(tNormal, vUv + o[i]).rgb));
+            }
+            float ink = clamp(step(0.02, edgeId) + smoothstep(0.42, 0.6, edgeN), 0.0, 1.0);
+            float outA = max(base.a, ink * step(0.001, length(idC) + edgeId));
+            vec3 col = mix(base.rgb, uInk, ink);
+            gl_FragColor = vec4(col, outA);
+            #include <colorspace_fragment>
+          }
+        `,
+      });
+      postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat));
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(postScene, postCam);
+    }
+
+    try {
+      const spec = await fetch('./character-2-spec.json').then((r) => r.json());
+      const canvas = document.getElementById('main-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setSize(1920, 1080, false);
+
+      const scene = new THREE.Scene();
+      // Map y=0.0 -> 980px and y=1.80 -> 100px:
+      // frustumH = 1.80 / (880 / 1080) = 2.2091; centerY = 0.90 + (980-540)/1080*2.2091 -> exact y=0 at 980px!
+      const frustumH = 1.80 * (1080 / 880); // 2.20909
+      const aspect = 1920 / 1080;
+      const centerY = 0.90 - ((540 - 100) / 1080 - (980 - 540) / 1080) * frustumH * 0.5;
+      // Top = 100px => 1.80 + 100/880*1.80 = 2.0045; Bottom = 980px => -100/880*1.80 = -0.2045
+      const camY = (2.004545 + (-0.204545)) / 2; // 0.90
+      const camera = new THREE.OrthographicCamera(
+        (-frustumH * aspect) / 2,
+        (frustumH * aspect) / 2,
+        frustumH / 2,
+        -frustumH / 2,
+        0.1,
+        50
+      );
+      camera.position.set(0, 0.90, 8);
+      camera.lookAt(0, 0.90, 0);
+
+      // Front view (~700px -> x = (700 - 960)/1920 * frustumW = -0.53)
+      const front = buildAdultCharacter(THREE, spec, true);
+      front.position.set(-0.53, 0, 0);
+      scene.add(front);
+
+      // Side profile facing left (~1510px -> x = (1510 - 960)/1920 * frustumW = +1.125)
+      const side = buildAdultCharacter(THREE, spec, true);
+      side.position.set(1.125, 0, 0);
+      side.rotation.y = -Math.PI / 2;
+      scene.add(side);
+
+      renderWithInk(renderer, scene, camera, 1920, 1080);
+
+      // Draw minor ticks on ruler via canvas
+      for (let cm = 0; cm <= 180; cm += 5) {
+        const y = 980 - cm * (880 / 180);
+        gCtx.strokeStyle = 'rgba(238, 243, 247, 0.65)';
+        gCtx.lineWidth = 1.5;
+        gCtx.beginPath();
+        gCtx.moveTo(168, y);
+        gCtx.lineTo(182, y);
+        gCtx.stroke();
+      }
+
+      window.__RENDER_DONE__ = true;
+    } catch (err) {
+      console.error(err);
+      window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+    }
+  </script>
+</body>
+</html>

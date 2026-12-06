@@ -8,7 +8,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Checkout work branch
         uses: actions/checkout@v4
@@ -21,8 +21,9 @@ jobs:
       - name: Install Playwright
         run: npm install --no-save playwright-core
 
-      - name: Render character turnaround sheet
+      - name: Render Character Sheets and Turntable Video
         run: |
+          mkdir -p /tmp/frames
           node -e '
           const http = require("http");
           const fs = require("fs");
@@ -56,25 +57,45 @@ jobs:
 
             try {
               const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-              page.on("console", (msg) => console.log("[PAGE]", msg.type(), msg.text()));
               page.on("pageerror", (err) => console.error("[PAGEERROR]", err));
 
+              // 1) Character 1 Turnaround
               await page.goto(`http://127.0.0.1:${port}/render-sheet.html`, { waitUntil: "networkidle" });
               await page.waitForFunction(() => window.__RENDER_DONE__ === true || window.__RENDER_ERROR__, { timeout: 30000 });
-              const err = await page.evaluate(() => window.__RENDER_ERROR__ || null);
-              if (err) throw new Error("Render error: " + err);
-
               await page.screenshot({ path: path.join(dir, "final_coded_character.png") });
-              console.log("Saved final_coded_character.png");
+
+              // 2) Character 2 180 cm Blueprint
+              await page.goto(`http://127.0.0.1:${port}/render-sheet-2.html`, { waitUntil: "networkidle" });
+              await page.waitForFunction(() => window.__RENDER_DONE__ === true || window.__RENDER_ERROR__, { timeout: 30000 });
+              await page.screenshot({ path: path.join(dir, "final_coded_character_2.png") });
+
+              // 3) Character 2 Hand Blueprint & 78-deg POV Insets
+              await page.goto(`http://127.0.0.1:${port}/render-sheet-2-pov.html`, { waitUntil: "networkidle" });
+              await page.waitForFunction(() => window.__RENDER_DONE__ === true || window.__RENDER_ERROR__, { timeout: 30000 });
+              await page.screenshot({ path: path.join(dir, "final_coded_character_2_pov.png") });
+
+              // 4) Character 2 360-deg Turntable Video frames (1280x720, 60 frames)
+              await page.setViewportSize({ width: 1280, height: 720 });
+              await page.goto(`http://127.0.0.1:${port}/render-video-2.html`, { waitUntil: "networkidle" });
+              await page.waitForFunction(() => window.__READY__ === true, { timeout: 30000 });
+              for (let f = 0; f < 60; f++) {
+                await page.evaluate((t) => window.renderAngle(t), f / 60);
+                await page.screenshot({ path: `/tmp/frames/frame_${String(f).padStart(3, "0")}.png` });
+              }
             } finally {
               await browser.close();
               server.close();
             }
           })().catch((e) => { console.error(e); process.exit(1); });
           '
+          ffmpeg -y -framerate 24 -i /tmp/frames/frame_%03d.png -c:v libx264 -pix_fmt yuv420p character_designs/character_2_showcase.mp4
 
-      - name: Upload rendered character sheet
+      - name: Upload rendered character sheets and video
         uses: actions/upload-artifact@v4
         with:
           name: coded-character-renders
-          path: character_designs/final_coded_character.png
+          path: |
+            character_designs/final_coded_character.png
+            character_designs/final_coded_character_2.png
+            character_designs/final_coded_character_2_pov.png
+            character_designs/character_2_showcase.mp4

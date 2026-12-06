@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ethan — 3D Showcase Video Frame Renderer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1280px; height: 720px; background: #192a38; overflow: hidden; }
+    canvas { width: 1280px; height: 720px; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="1280" height="720"></canvas>
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0';
+    import { buildAdultCharacter } from './build-character-2.js';
+
+    const spec = await fetch('./character-2-spec.json').then((r) => r.json());
+    const canvas = document.getElementById('c');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(1280, 720, false);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1280 / 720, 0.1, 30);
+    camera.position.set(0, 0.96, 3.1);
+    camera.lookAt(0, 0.92, 0);
+
+    const actor = buildAdultCharacter(THREE, spec, false);
+    scene.add(actor);
+
+    // Subtle floor ring
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.50, 48),
+      new THREE.MeshBasicMaterial({ color: '#3b5870', side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    scene.add(ring);
+
+    const beautyRT = new THREE.WebGLRenderTarget(1280, 720, { samples: 4 });
+    const idRT = new THREE.WebGLRenderTarget(1280, 720, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const normalRT = new THREE.WebGLRenderTarget(1280, 720, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const normalMat = new THREE.MeshNormalMaterial();
+    const postScene = new THREE.Scene();
+    const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const compMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tBeauty: { value: beautyRT.texture },
+        tId: { value: idRT.texture },
+        tNormal: { value: normalRT.texture },
+        uTexel: { value: new THREE.Vector2(1.4 / 1280, 1.4 / 720) },
+        uInk: { value: new THREE.Color('#0c0e11') },
+      },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D tBeauty, tId, tNormal;
+        uniform vec2 uTexel;
+        uniform vec3 uInk;
+        varying vec2 vUv;
+        void main() {
+          vec4 base = texture2D(tBeauty, vUv);
+          vec3 idC = texture2D(tId, vUv).rgb;
+          vec3 nC = texture2D(tNormal, vUv).rgb;
+          float edgeId = 0.0, edgeN = 0.0;
+          vec2 o[4];
+          o[0] = vec2(uTexel.x, 0.0); o[1] = vec2(-uTexel.x, 0.0);
+          o[2] = vec2(0.0, uTexel.y); o[3] = vec2(0.0, -uTexel.y);
+          for (int i = 0; i < 4; i++) {
+            edgeId = max(edgeId, length(idC - texture2D(tId, vUv + o[i]).rgb));
+            edgeN = max(edgeN, length(nC - texture2D(tNormal, vUv + o[i]).rgb));
+          }
+          float ink = clamp(step(0.02, edgeId) + smoothstep(0.42, 0.6, edgeN), 0.0, 1.0);
+          gl_FragColor = vec4(mix(base.rgb, uInk, ink), 1.0);
+          #include <colorspace_fragment>
+        }
+      `,
+    });
+    postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat));
+
+    window.renderAngle = (t) => {
+      actor.rotation.y = t * Math.PI * 2;
+      renderer.setRenderTarget(beautyRT);
+      renderer.setClearColor(0x192a38, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      const origMats = new Map();
+      const idCache = new Map();
+      scene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        origMats.set(obj, obj.material);
+        if (obj.userData.noOutline) { obj.visible = false; return; }
+        const id = obj.userData.objectId || 1;
+        if (!idCache.has(id)) {
+          idCache.set(id, new THREE.MeshBasicMaterial({
+            color: new THREE.Color(((id * 41) % 255) / 255, ((id * 97) % 255) / 255, ((id * 151) % 255) / 255)
+          }));
+        }
+        obj.material = idCache.get(id);
+      });
+      renderer.setRenderTarget(idRT);
+      renderer.setClearColor(0x000000, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh || obj.userData.noOutline) return;
+        obj.material = normalMat;
+      });
+      renderer.setRenderTarget(normalRT);
+      renderer.setClearColor(0x8080ff, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (obj.userData.noOutline) obj.visible = true;
+        if (origMats.has(obj)) obj.material = origMats.get(obj);
+      });
+
+      renderer.setRenderTarget(null);
+      renderer.render(postScene, postCam);
+    };
+
+    window.renderAngle(0);
+    window.__READY__ = true;
+  </script>
+</body>
+</html>

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ethan — Hand Blueprint & 78° Horror Camera POV Insets</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1920px;
+      height: 1080px;
+      background: #172734;
+      font-family: 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      position: relative;
+      color: #eef3f7;
+    }
+    #grid-canvas, #main-canvas {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      display: block;
+    }
+    .title-top {
+      position: absolute;
+      top: 26px;
+      left: 52px;
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+    .sub-label {
+      position: absolute;
+      font-size: 27px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .pov-section-title {
+      position: absolute;
+      top: 572px;
+      left: 52px;
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+    .inset-card {
+      position: absolute;
+      top: 632px;
+      width: 425px;
+    }
+    .inset-card h3 {
+      font-size: 25px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .inset-card canvas {
+      width: 425px;
+      height: 310px;
+      border: 3px solid #d0dce6;
+      display: block;
+      background: #1a2835;
+    }
+    .inset-card .caption {
+      font-size: 27px;
+      font-weight: 700;
+      text-align: center;
+      margin-top: 10px;
+    }
+    #overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="grid-canvas" width="1920" height="1080"></canvas>
+  <canvas id="main-canvas" width="1920" height="1080"></canvas>
+
+  <div class="title-top">ANATOMICAL BLUEPRINT (ORTHOGRAPHIC)</div>
+  <div class="sub-label" style="top: 432px; left: 380px;">TOP-DOWN VIEW</div>
+  <div class="sub-label" style="top: 432px; left: 1365px;">SIDE VIEW</div>
+
+  <svg id="overlay-svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    <style>
+      .lbl { font-family: 'Arial Narrow', 'Segoe UI', sans-serif; font-weight: 700; font-size: 24px; fill: #eef3f7; text-anchor: middle; }
+      .dim { stroke: #d8e2ea; stroke-width: 2.2; fill: none; }
+    </style>
+    <!-- SLEEVE 28 CM bracket -->
+    <polyline points="110,165 110,138 925,138 925,165" class="dim" />
+    <text x="515" y="125" class="lbl">SLEEVE 28 CM</text>
+
+    <!-- PALM 10 CM bracket -->
+    <polyline points="680,418 680,435 845,435 845,418" class="dim" />
+    <text x="762" y="466" class="lbl">PALM 10 CM</text>
+
+    <!-- FINGERS 8.6 CM bracket -->
+    <polyline points="1540,415 1540,435 1785,435 1785,415" class="dim" />
+    <text x="1662" y="466" class="lbl">FINGERS 8.6 CM</text>
+  </svg>
+
+  <div class="pov-section-title">78° HORROR CAMERA POV INSETS</div>
+
+  <div class="inset-card" style="left: 52px;">
+    <h3>INSET 1</h3>
+    <canvas id="pov-1" width="425" height="310"></canvas>
+    <div class="caption">HOLD PHONE</div>
+  </div>
+  <div class="inset-card" style="left: 515px;">
+    <h3>INSET 2</h3>
+    <canvas id="pov-2" width="425" height="310"></canvas>
+    <div class="caption">BRACE DOOR</div>
+  </div>
+  <div class="inset-card" style="left: 978px;">
+    <h3>INSET 3</h3>
+    <canvas id="pov-3" width="425" height="310"></canvas>
+    <div class="caption">REACH GRAB</div>
+  </div>
+  <div class="inset-card" style="left: 1441px;">
+    <h3>INSET 4</h3>
+    <canvas id="pov-4" width="425" height="310"></canvas>
+    <div class="caption">BALANCE WIDE</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0';
+    import { buildSleeveAndHandBlueprint, buildHorrorPOVScene } from './build-character-2.js';
+
+    const gCanvas = document.getElementById('grid-canvas');
+    const gCtx = gCanvas.getContext('2d');
+    gCtx.fillStyle = '#192a38';
+    gCtx.fillRect(0, 0, 1920, 1080);
+
+    gCtx.strokeStyle = 'rgba(120, 175, 210, 0.10)';
+    gCtx.lineWidth = 1;
+    for (let x = 0; x <= 1920; x += 24) {
+      gCtx.beginPath(); gCtx.moveTo(x, 0); gCtx.lineTo(x, 1080); gCtx.stroke();
+    }
+    for (let y = 0; y <= 1080; y += 24) {
+      gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(1920, y); gCtx.stroke();
+    }
+    gCtx.strokeStyle = 'rgba(130, 190, 225, 0.22)';
+    for (let x = 0; x <= 1920; x += 120) {
+      gCtx.beginPath(); gCtx.moveTo(x, 0); gCtx.lineTo(x, 1080); gCtx.stroke();
+    }
+    for (let y = 0; y <= 1080; y += 120) {
+      gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(1920, y); gCtx.stroke();
+    }
+
+    function renderWithInk(renderer, scene, camera, width, height, clearAlpha = 0) {
+      const beautyRT = new THREE.WebGLRenderTarget(width, height, { samples: 4 });
+      const idRT = new THREE.WebGLRenderTarget(width, height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      const normalRT = new THREE.WebGLRenderTarget(width, height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+
+      renderer.setRenderTarget(beautyRT);
+      renderer.setClearColor(0x1b2b39, clearAlpha);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      const origMats = new Map();
+      const idCache = new Map();
+      const normalMat = new THREE.MeshNormalMaterial();
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        origMats.set(obj, obj.material);
+        if (obj.userData.noOutline) { obj.visible = false; return; }
+        const id = obj.userData.objectId || 1;
+        if (!idCache.has(id)) {
+          idCache.set(id, new THREE.MeshBasicMaterial({
+            color: new THREE.Color(((id * 41) % 255) / 255, ((id * 97) % 255) / 255, ((id * 151) % 255) / 255)
+          }));
+        }
+        obj.material = idCache.get(id);
+      });
+
+      renderer.setRenderTarget(idRT);
+      renderer.setClearColor(0x000000, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh || obj.userData.noOutline) return;
+        obj.material = normalMat;
+      });
+      renderer.setRenderTarget(normalRT);
+      renderer.setClearColor(0x8080ff, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      scene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (obj.userData.noOutline) obj.visible = true;
+        if (origMats.has(obj)) obj.material = origMats.get(obj);
+      });
+
+      const postScene = new THREE.Scene();
+      const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const compMat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: {
+          tBeauty: { value: beautyRT.texture },
+          tId: { value: idRT.texture },
+          tNormal: { value: normalRT.texture },
+          uTexel: { value: new THREE.Vector2(1.4 / width, 1.4 / height) },
+          uInk: { value: new THREE.Color('#0c0e11') },
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+        fragmentShader: `
+          uniform sampler2D tBeauty, tId, tNormal;
+          uniform vec2 uTexel;
+          uniform vec3 uInk;
+          varying vec2 vUv;
+          void main() {
+            vec4 base = texture2D(tBeauty, vUv);
+            vec3 idC = texture2D(tId, vUv).rgb;
+            vec3 nC = texture2D(tNormal, vUv).rgb;
+            float edgeId = 0.0, edgeN = 0.0;
+            vec2 o[4];
+            o[0] = vec2(uTexel.x, 0.0); o[1] = vec2(-uTexel.x, 0.0);
+            o[2] = vec2(0.0, uTexel.y); o[3] = vec2(0.0, -uTexel.y);
+            for (int i = 0; i < 4; i++) {
+              edgeId = max(edgeId, length(idC - texture2D(tId, vUv + o[i]).rgb));
+              edgeN = max(edgeN, length(nC - texture2D(tNormal, vUv + o[i]).rgb));
+            }
+            float ink = clamp(step(0.02, edgeId) + smoothstep(0.42, 0.6, edgeN), 0.0, 1.0);
+            float outA = max(base.a, ink * step(0.001, length(idC) + edgeId));
+            gl_FragColor = vec4(mix(base.rgb, uInk, ink), outA);
+            #include <colorspace_fragment>
+          }
+        `,
+      });
+      postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat));
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(postScene, postCam);
+    }
+
+    try {
+      const spec = await fetch('./character-2-spec.json').then((r) => r.json());
+
+      // Top orthographic blueprint hands
+      const canvas = document.getElementById('main-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setSize(1920, 1080, false);
+
+      const scene = new THREE.Scene();
+      const frustumH = 0.62;
+      const aspect = 1920 / 1080;
+      const camera = new THREE.OrthographicCamera(
+        (-frustumH * aspect) / 2, (frustumH * aspect) / 2,
+        frustumH / 2, -frustumH / 2, 0.1, 20
+      );
+      camera.position.set(0, -0.14, 5);
+      camera.lookAt(0, -0.14, 0);
+
+      // Left: Top-Down View pointing RIGHT
+      const topHand = buildSleeveAndHandBlueprint(THREE, spec, true);
+      topHand.rotation.z = -Math.PI / 2;
+      topHand.position.set(-0.22, 0.0, 0);
+      topHand.scale.setScalar(1.1);
+      scene.add(topHand);
+
+      // Right: Side View pointing RIGHT (palm horizontal)
+      const sideHand = buildSleeveAndHandBlueprint(THREE, spec, false);
+      sideHand.rotation.z = -Math.PI / 2;
+      sideHand.rotation.x = Math.PI / 2;
+      sideHand.position.set(0.32, 0.0, 0);
+      sideHand.scale.setScalar(1.1);
+      scene.add(sideHand);
+
+      renderWithInk(renderer, scene, camera, 1920, 1080, 0);
+
+      // Render 4x 78-deg Horror Camera POV Insets
+      const poses = ['hold_phone', 'brace_door', 'reach_grab', 'balance_wide'];
+      poses.forEach((poseName, idx) => {
+        const c = document.getElementById(`pov-${idx + 1}`);
+        const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
+        r.setSize(425, 310, false);
+        const s = buildHorrorPOVScene(THREE, spec, poseName);
+        const cam = new THREE.PerspectiveCamera(78, 425 / 310, 0.05, 20);
+        cam.position.set(0, 0, 0);
+        renderWithInk(r, s, cam, 425, 310, 1);
+      });
+
+      window.__RENDER_DONE__ = true;
+    } catch (err) {
+      console.error(err);
+      window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+    }
+  </script>
+</body>
+</html>
