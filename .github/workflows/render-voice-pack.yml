@@ -26,23 +26,38 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Python audio synthesis dependencies
+      - name: Install Python audio synthesis & neural voice dependencies
         run: |
           python3 -m pip install --upgrade pip
-          pip install numpy scipy soundfile
+          pip install numpy scipy soundfile kokoro-onnx
 
-      - name: Ensure FFmpeg is available for MP3 encoding
+      - name: Ensure FFmpeg & eSpeak are available
         run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y ffmpeg
-          fi
+          sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           ffmpeg -version | head -n 2
 
-      - name: Render complete horror, mystery, jumpscare & BGM pack into voice/
+      - name: Cache Kokoro v1.0 voice models
+        uses: actions/cache@v4
+        with:
+          path: voice_pack/models
+          key: kokoro-v1.0-models-v1
+
+      - name: Download Kokoro v1.0 neural voice models
+        run: |
+          mkdir -p voice_pack/models
+          for f in kokoro-v1.0.onnx voices-v1.0.bin; do
+            if [ ! -s "voice_pack/models/$f" ]; then
+              curl -fsSL --retry 3 -o "voice_pack/models/$f" \
+                "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f"
+            fi
+            ls -lh "voice_pack/models/$f"
+          done
+
+      - name: Render complete horror, mystery, jumpscare, scream & voice pack
         run: |
           OUT="${{ inputs.output_folder || 'voice' }}"
           rm -rf "$OUT"
-          python3 voice_pack/render_voice_pack.py --out "$OUT" --ffmpeg ffmpeg
+          python3 voice_pack/render_voice_pack.py --out "$OUT" --ffmpeg ffmpeg --models voice_pack/models
           ls -lh "$OUT"
           find "$OUT" -type f | wc -l
 
@@ -56,7 +71,8 @@ jobs:
 
           out = Path(os.environ.get("OUT", "voice"))
           manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-          assert manifest["count"] == 46, f"Expected 46 tracks, got {manifest['count']}"
+          assert manifest["count"] == 76, f"Expected 76 tracks, got {manifest['count']}"
+          assert manifest["kokoro_active"] is True, "Expected Kokoro neural voices to be active in CI"
           for item in manifest["tracks"]:
               wav_p = out / item["wav"]
               assert wav_p.exists() and wav_p.stat().st_size > 1000, f"Bad wav: {wav_p}"

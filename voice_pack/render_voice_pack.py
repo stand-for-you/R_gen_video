@@ -1,12 +1,14 @@
 """
-Scroll Kaos Studio — Full Horror, Mystery & Jumpscare Sound Pack Renderer
-Renders 46 stereo 48 kHz 16-bit PCM WAV files (+ MP3 conversion in CI) into ./voice/:
-  01_background_music/       (7 seamless loopable BGM & teaser/outro themes)
-  02_mystery_and_suspense/   (7 mystery stings, anomalies & paranoia cues)
-  03_jumpscares_and_shocks/  (7 high-impact jumpscares, slams & shrieks)
-  04_risers_and_tension/     (6 tension risers, hush vacuum drop & heartbeats)
-  05_ambience_backgrounds/   (5 seamless loopable 20s horror room/weather beds)
-  06_horror_sfx_cues/        (14 spatial stereo horror SFX cues & narrative foley)
+Scroll Kaos Studio — Full Horror, Mystery, Jumpscare, Scream & Voice Pack Renderer
+Renders 76 stereo 48 kHz 16-bit PCM WAV files (+ MP3 conversion in CI) into ./voice/:
+  01_background_music/          (7 seamless loopable BGM & teaser/outro themes)
+  02_mystery_and_suspense/      (7 mystery stings, anomalies & paranoia cues)
+  03_jumpscares_and_shocks/     (7 high-impact jumpscares, slams & shrieks)
+  04_risers_and_tension/        (6 tension risers, hush vacuum drop & heartbeats)
+  05_ambience_backgrounds/      (5 seamless loopable 20s horror room/weather beds)
+  06_horror_sfx_cues/           (14 spatial stereo horror SFX cues & narrative foley)
+  07_screaming_sounds/          (14 vocal-tract terror screams, shrieks, gasps & wails)
+  08_horror_voices_and_whispers/(16 neural horror voices, ghost whispers & eerie vocals)
 
 Executed in GitHub Actions (stand-for-you/R_gen_video, branch: work).
 """
@@ -17,13 +19,35 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, fftconvolve, sosfilt
+from scipy.signal import butter, fftconvolve, iirpeak, istft, lfilter, resample_poly, sosfilt, stft
 
 SR = 48000
+
+_KOKORO = None
+_KOKORO_CACHE: Dict[Tuple[str, str, float], np.ndarray] = {}
+
+
+def _init_kokoro(models_dir: Optional[str]) -> bool:
+    global _KOKORO
+    if not models_dir:
+        return False
+    m_path = Path(models_dir)
+    onnx_p = m_path / "kokoro-v1.0.onnx"
+    voices_p = m_path / "voices-v1.0.bin"
+    if not onnx_p.exists() or not voices_p.exists():
+        return False
+    try:
+        from kokoro_onnx import Kokoro
+        _KOKORO = Kokoro(str(onnx_p), str(voices_p))
+        return True
+    except Exception as exc:
+        print(f"WARNING: could not initialize Kokoro ({exc}); falling back to espeak-ng/formants")
+        _KOKORO = None
+        return False
 
 
 # =====================================================================
@@ -963,6 +987,646 @@ def sfx_floorboard_groan(rng) -> np.ndarray:
 
 
 # =====================================================================
+# 07. PHYSICAL VOCAL-TRACT SCREAM SYNTHESIS & HORROR VOICE DSP
+# =====================================================================
+
+_VOWEL_FORMANTS: Dict[str, List[Tuple[float, float, float]]] = {
+    "ah": [(780.0, 5.4, 1.00), (1240.0, 6.8, 0.78), (2620.0, 9.0, 0.45), (3520.0, 10.5, 0.24)],
+    "ae": [(660.0, 5.8, 1.00), (1760.0, 7.5, 0.82), (2580.0, 9.5, 0.50), (3560.0, 10.5, 0.26)],
+    "eh": [(560.0, 6.0, 1.00), (1920.0, 8.0, 0.76), (2680.0, 9.5, 0.48), (3620.0, 10.5, 0.25)],
+    "uh": [(590.0, 5.0, 1.00), (1080.0, 6.5, 0.68), (2420.0, 8.5, 0.38), (3320.0, 10.0, 0.20)],
+    "oh": [(480.0, 5.2, 1.00), (880.0, 6.8, 0.72), (2350.0, 8.5, 0.34), (3200.0, 10.0, 0.18)],
+    "mm": [(280.0, 4.5, 1.00), (960.0, 6.0, 0.42), (2180.0, 8.0, 0.20), (3050.0, 9.5, 0.10)],
+}
+
+
+def _vocal_formant_filter(src: np.ndarray, vowel: str = "ah", scale: float = 1.0) -> np.ndarray:
+    specs = _VOWEL_FORMANTS[vowel]
+    acc = np.zeros_like(src, dtype=np.float64)
+    for freq, q, gain in specs:
+        fc = float(np.clip(freq * scale, 100.0, SR * 0.42))
+        b, a = iirpeak(fc, q, fs=SR)
+        acc += gain * lfilter(b, a, src)
+    chest = _filt(src, 95.0, 340.0) * 0.16
+    air = _filt(src, 2400.0, 7200.0) * 0.12
+    return acc + chest + air
+
+
+def _breath_gasp(rng, dur: float, mode: str = "inhale", scale: float = 1.0) -> np.ndarray:
+    m = max(64, int(dur * SR))
+    tt = np.arange(m) / SR
+    env = np.sin(np.pi * tt / dur) ** (1.4 if mode == "inhale" else 2.0)
+    if mode == "inhale":
+        env *= 0.55 + 0.45 * (tt / dur)
+    else:
+        env *= np.exp(-tt / max(0.08, dur * 0.42))
+    raw = _filt(rng.standard_normal(m), 550.0 * scale, min(5800.0, 4200.0 * scale))
+    b1, a1 = iirpeak(float(np.clip(980.0 * scale, 200.0, 4500.0)), 3.2, fs=SR)
+    b2, a2 = iirpeak(float(np.clip(2350.0 * scale, 500.0, 6500.0)), 4.0, fs=SR)
+    throat = 0.65 * lfilter(b1, a1, raw) + 0.45 * lfilter(b2, a2, raw) + 0.35 * raw
+    return throat * env
+
+
+def _vocal_glottal_scream(
+    rng,
+    f0_curve: np.ndarray,
+    env: np.ndarray,
+    scale: float = 1.0,
+    vowel_a: str = "ah",
+    vowel_b: str = "ae",
+    grit: float = 0.28,
+    subharm: float = 0.32,
+    breath: float = 0.26,
+    jitter: float = 0.035,
+    n_harm: int = 16,
+) -> np.ndarray:
+    n = len(f0_curve)
+    tt = np.arange(n, dtype=np.float64) / SR
+    jit_mod = 1.0 + jitter * np.tanh(_filt(rng.standard_normal(n), None, 48.0) * 1.8)
+    f_inst = np.maximum(55.0, f0_curve * jit_mod)
+    phi = 2.0 * np.pi * np.cumsum(f_inst) / SR
+
+    src = np.zeros(n, dtype=np.float64)
+    for k in range(1, n_harm + 1):
+        # Smooth spectral rolloff + mild phase skew for asymmetric glottal pulse
+        src += (1.0 / (k ** 1.05)) * np.sin(k * phi + 0.15 * k)
+
+    # Nonlinear vocal-fold chaos (subharmonic period doubling / vocal fry break)
+    chaos_weight = np.clip(env, 0.0, 1.0) ** 1.35
+    src += subharm * chaos_weight * (
+        np.sin(0.5 * phi) + 0.65 * np.sin(1.5 * phi + 0.4) + 0.35 * np.sin(0.25 * phi)
+    )
+
+    # Constricted larynx rasp + pulsed aspiration air
+    rasp = 1.0 - grit * chaos_weight * (0.5 + 0.5 * np.sin(2.0 * np.pi * 46.0 * tt + 0.6 * np.sin(0.5 * phi)))
+    turb = _filt(rng.standard_normal(n), 950.0, 5800.0) * (0.35 + 0.65 * np.abs(np.sin(0.5 * phi)))
+    combined = src * rasp + breath * (0.4 + 0.6 * chaos_weight) * turb
+
+    va = _vocal_formant_filter(combined, vowel=vowel_a, scale=scale)
+    vb = va if vowel_a == vowel_b else _vocal_formant_filter(combined, vowel=vowel_b, scale=scale)
+    blend = np.linspace(0.0, 1.0, n)
+    out = _soft_clip(((1.0 - blend) * va + blend * vb) * env, 2.35)
+    return _filt(out, 95.0, 8200.0)
+
+
+def _speak_mono(text: str, voice: str = "af_bella", speed: float = 1.0, trim: bool = True) -> np.ndarray:
+    key = (text, voice, round(speed, 3))
+    if key in _KOKORO_CACHE:
+        return _KOKORO_CACHE[key].copy()
+
+    samples: Optional[np.ndarray] = None
+    if _KOKORO is not None:
+        raw, sr = _KOKORO.create(text, voice=voice, speed=speed, lang="en-us")
+        arr = np.asarray(raw, dtype=np.float64)
+        if arr.ndim == 2:
+            arr = arr.mean(axis=1)
+        if sr == 24000 and SR == 48000:
+            samples = resample_poly(arr, 2, 1)
+        elif sr != SR:
+            tgt = max(1, int(round(len(arr) * SR / sr)))
+            samples = np.interp(np.linspace(0.0, len(arr) - 1, tgt), np.arange(len(arr)), arr)
+        else:
+            samples = arr
+    else:
+        # Clean local fallback via espeak-ng if Kokoro models were not supplied
+        import shutil
+        import tempfile
+        if shutil.which("espeak-ng"):
+            with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+                wpm = max(80, min(260, int(round(155 * speed))))
+                pitch = 62 if voice in ("af_sky", "af_bella") else 32 if voice in ("am_puck", "am_santa") else 46
+                subprocess.run(
+                    ["espeak-ng", "-v", "en-us", "-s", str(wpm), "-p", str(pitch), "-w", tmp.name, text],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                arr, sr = sf.read(tmp.name)
+                arr = np.asarray(arr, dtype=np.float64)
+                if arr.ndim == 2:
+                    arr = arr.mean(axis=1)
+                tgt = max(1, int(round(len(arr) * SR / sr)))
+                samples = np.interp(np.linspace(0.0, len(arr) - 1, tgt), np.arange(len(arr)), arr)
+        else:
+            # Pure offline emergency fallback
+            rng = np.random.default_rng(abs(hash(text)) % 100000)
+            dur = max(1.2, 0.08 * len(text))
+            m = int(dur * SR); tt = np.arange(m) / SR
+            cad = 0.25 + 0.75 * np.clip(np.sin(2 * np.pi * 3.6 * tt), 0, 1)
+            f0 = np.full(m, 165.0) + 18.0 * np.sin(2 * np.pi * 2.1 * tt)
+            samples = _vocal_glottal_scream(rng, f0, cad, grit=0.05, subharm=0.02, breath=0.35, n_harm=10)
+
+    if trim and len(samples) > 400:
+        thr = 0.008 * max(float(np.max(np.abs(samples))), 1e-9)
+        nz = np.where(np.abs(samples) > thr)[0]
+        if len(nz):
+            a = max(0, int(nz[0]) - int(0.025 * SR))
+            b = min(len(samples), int(nz[-1]) + int(0.045 * SR))
+            samples = samples[a:b]
+
+    # Normalize speech level consistently
+    pk = float(np.max(np.abs(samples)) + 1e-9)
+    samples = samples / pk * 0.78
+    ramp = min(int(0.015 * SR), len(samples) // 4)
+    if ramp > 1:
+        samples[:ramp] *= np.linspace(0.0, 1.0, ramp)
+        samples[-ramp:] *= np.linspace(1.0, 0.0, ramp)
+
+    _KOKORO_CACHE[key] = samples
+    return samples.copy()
+
+
+def _pitch_resample(mono: np.ndarray, factor: float) -> np.ndarray:
+    tgt = max(64, int(round(len(mono) / max(0.25, factor))))
+    return np.interp(np.linspace(0.0, len(mono) - 1, tgt), np.arange(len(mono)), mono)
+
+
+def _pitch_keep_len(mono: np.ndarray, semitones: float) -> np.ndarray:
+    if abs(semitones) < 1e-3:
+        return mono.copy()
+    factor = 2.0 ** (semitones / 12.0)
+    if len(mono) < 2400:
+        out = _pitch_resample(mono, factor)
+        return np.interp(np.linspace(0.0, len(out) - 1, len(mono)), np.arange(len(out)), out)
+
+    nperseg = 2048
+    noverlap = 1792
+    hop = nperseg - noverlap
+    _, _, Z = stft(mono, fs=SR, window="hann", nperseg=nperseg, noverlap=noverlap, padded=True)
+    n_bins, n_frames = Z.shape
+    if n_frames < 3:
+        return mono.copy()
+
+    rate = 1.0 / factor
+    t_steps = np.arange(0.0, max(1.0, n_frames - 1.001), rate)
+    Z_out = np.zeros((n_bins, len(t_steps)), dtype=np.complex128)
+    dphi_exp = 2.0 * np.pi * np.arange(n_bins) * hop / nperseg
+    phase_acc = np.angle(Z[:, 0]).copy()
+
+    for idx, ts in enumerate(t_steps):
+        k = int(ts)
+        alpha = ts - k
+        mag = (1.0 - alpha) * np.abs(Z[:, k]) + alpha * np.abs(Z[:, k + 1])
+        dphi = np.angle(Z[:, k + 1]) - np.angle(Z[:, k]) - dphi_exp
+        dphi_w = (dphi + np.pi) % (2.0 * np.pi) - np.pi
+        phase_acc = phase_acc + dphi_exp + dphi_w
+        Z_out[:, idx] = mag * np.exp(1j * phase_acc)
+
+    _, stretched = istft(Z_out, fs=SR, window="hann", nperseg=nperseg, noverlap=noverlap)
+    if len(stretched) < 16:
+        return mono.copy()
+    return np.interp(np.linspace(0.0, len(stretched) - 1, len(mono)), np.arange(len(stretched)), stretched)
+
+
+def _whisperize(mono: np.ndarray, rng) -> np.ndarray:
+    nperseg = 1024
+    noverlap = 768
+    _, _, Z = stft(mono, fs=SR, window="hann", nperseg=nperseg, noverlap=noverlap, padded=True)
+    mag = np.abs(Z)
+    # Smooth along frequency axis to erase harmonic pitch peaks while preserving vowel formants
+    ksize = 15
+    kernel = np.hanning(ksize + 2)[1:-1]
+    kernel /= kernel.sum()
+    smooth_mag = np.apply_along_axis(lambda col: np.convolve(col, kernel, mode="same"), 0, mag)
+    rand_phase = np.exp(1j * rng.uniform(0.0, 2.0 * np.pi, Z.shape))
+    _, w = istft(smooth_mag * rand_phase, fs=SR, window="hann", nperseg=nperseg, noverlap=noverlap)
+    if len(w) < len(mono):
+        w = np.pad(w, (0, len(mono) - len(w)))
+    else:
+        w = w[:len(mono)]
+    w_hp = _filt(w, 480.0, 6200.0, order=2)
+    w_pres = _filt(w, 1900.0, 4200.0, order=2) * 0.45
+    body = _filt(mono, 280.0, 1400.0, order=2) * 0.10
+    res = w_hp + w_pres + body
+    return res / (float(np.max(np.abs(res))) + 1e-9) * 0.75
+
+
+def _reverse_pre_echo(st: np.ndarray, lead_s: float = 0.72, wet: float = 0.65, level: float = 0.30) -> np.ndarray:
+    lead = int(lead_s * SR)
+    padded = np.vstack([np.zeros((lead, 2), dtype=np.float64), st])
+    rev = _reverb(padded[::-1], wet=wet, space="cavern")[::-1]
+    rev = np.column_stack([_filt(rev[:, 0], 120.0, 3200.0), _filt(rev[:, 1], 120.0, 3200.0)])
+    fade = min(int(0.06 * SR), rev.shape[0] // 4)
+    if fade > 1:
+        rev[:fade] *= np.linspace(0.0, 1.0, fade)[:, None]
+    return padded + rev * level
+
+
+def _radio_eq(mono: np.ndarray, rng) -> np.ndarray:
+    bp = _filt(mono, 380.0, 2750.0, order=3)
+    sat = _soft_clip(bp * 1.45, 2.2)
+    n = len(sat)
+    static = _filt(rng.standard_normal(n), 1500.0, 5200.0) * 0.065
+    # Periodic squelch & signal drops
+    tt = np.arange(n) / SR
+    drop = 0.75 + 0.25 * np.sin(2 * np.pi * 6.5 * tt + 0.4 * np.sin(2 * np.pi * 1.9 * tt))
+    out = sat * drop + static
+    for at in [0.01, max(0.05, n / SR - 0.09)]:
+        idx = int(at * SR)
+        m = min(int(0.035 * SR), n - idx)
+        if m > 10:
+            out[idx:idx + m] += _filt(rng.standard_normal(m), 900.0, 4800.0) * 0.45 * np.exp(-np.arange(m) / (0.012 * SR))
+    return out
+
+
+# =====================================================================
+# 07_screaming_sounds/ (14 terrifying scream variations)
+# =====================================================================
+
+def scream_female_pure_terror(rng) -> np.ndarray:
+    dur = 2.9
+    n = int(dur * SR); tt = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+    _place(buf, _breath_gasp(rng, 0.18, "inhale", scale=1.18), 0.02, gain=0.45)
+
+    # Sharp terror climb + trembly sustain + agonized break
+    f0 = (
+        590.0
+        + 175.0 * np.sin(np.pi * np.clip((tt - 0.14) / 0.55, 0.0, 1.0))
+        - 130.0 * np.clip((tt - 0.90) / 1.45, 0.0, 1.0)
+        + 26.0 * np.sin(2 * np.pi * 9.5 * tt)
+    )
+    env = np.minimum(1.0, np.maximum(0.0, tt - 0.14) / 0.035) * np.exp(-np.maximum(0.0, tt - 1.35) / 0.42)
+    env[tt < 0.14] = 0.0
+    env *= np.minimum(1.0, (dur - tt) / 0.12)
+    sc = _vocal_glottal_scream(rng, f0, env, scale=1.20, vowel_a="ah", vowel_b="eh", grit=0.30, subharm=0.36, breath=0.28)
+    _place(buf, sc, 0.0, gain=1.0, pan=0.0)
+    return _norm_stereo(_reverb(buf, wet=0.34, space="hall"), -0.8)
+
+
+def scream_male_agony_pain(rng) -> np.ndarray:
+    dur = 2.7
+    n = int(dur * SR); tt = np.arange(n) / SR
+    f0 = (
+        285.0
+        + 120.0 * np.sin(np.pi * np.clip(tt / 0.70, 0.0, 1.0))
+        - 80.0 * np.clip((tt - 0.75) / 1.4, 0.0, 1.0)
+        + 16.0 * np.sin(2 * np.pi * 7.8 * tt)
+    )
+    env = np.minimum(1.0, tt / 0.045) * np.exp(-np.maximum(0.0, tt - 1.05) / 0.45) * np.minimum(1.0, (dur - tt) / 0.10)
+    sc = _vocal_glottal_scream(rng, f0, env, scale=0.96, vowel_a="uh", vowel_b="ah", grit=0.40, subharm=0.44, breath=0.30, jitter=0.045)
+    buf = np.zeros((n, 2), dtype=np.float64)
+    _place(buf, sc, 0.0, gain=1.0)
+    _place(buf, _breath_gasp(rng, 0.45, "exhale", scale=0.95), 1.75, gain=0.42)
+    return _norm_stereo(_reverb(buf, wet=0.32, space="hall"), -0.8)
+
+
+def scream_sudden_shock_yelp(rng) -> np.ndarray:
+    dur = 1.3
+    n = int(dur * SR); tt = np.arange(n) / SR
+    f0 = 670.0 - 190.0 * np.clip(tt / 0.65, 0.0, 1.0) + 22.0 * np.sin(2 * np.pi * 12.0 * tt)
+    env = np.minimum(1.0, tt / 0.014) * np.exp(-np.maximum(0.0, tt - 0.35) / 0.18) * np.minimum(1.0, (dur - tt) / 0.05)
+    sc = _vocal_glottal_scream(rng, f0, env, scale=1.24, vowel_a="ae", vowel_b="ah", grit=0.34, subharm=0.32, breath=0.25)
+    return _norm_stereo(_reverb(_pan_stereo(sc, 0.0), wet=0.28, space="small"), -0.8)
+
+
+def scream_male_sudden_startle(rng) -> np.ndarray:
+    dur = 1.2
+    n = int(dur * SR); tt = np.arange(n) / SR
+    f0 = 345.0 - 120.0 * np.clip(tt / 0.55, 0.0, 1.0) + 14.0 * np.sin(2 * np.pi * 10.5 * tt)
+    env = np.minimum(1.0, tt / 0.016) * np.exp(-np.maximum(0.0, tt - 0.32) / 0.16) * np.minimum(1.0, (dur - tt) / 0.05)
+    sc = _vocal_glottal_scream(rng, f0, env, scale=0.95, vowel_a="ah", vowel_b="uh", grit=0.38, subharm=0.38, breath=0.26)
+    return _norm_stereo(_reverb(_pan_stereo(sc, 0.0), wet=0.26, space="small"), -0.8)
+
+
+def scream_child_ghost_wail(rng) -> np.ndarray:
+    dur = 3.0
+    n = int(dur * SR); tt = np.arange(n) / SR
+    f0 = 780.0 + 130.0 * np.sin(np.pi * np.clip(tt / 0.9, 0.0, 1.0)) - 220.0 * np.clip((tt - 0.85) / 1.7, 0.0, 1.0)
+    f0 += 18.0 * np.sin(2 * np.pi * 6.5 * tt)
+    env = np.minimum(1.0, tt / 0.09) * np.exp(-np.maximum(0.0, tt - 1.1) / 0.55) * np.minimum(1.0, (dur - tt) / 0.18)
+    sc = _vocal_glottal_scream(rng, f0, env, scale=1.38, vowel_a="eh", vowel_b="ah", grit=0.18, subharm=0.16, breath=0.34, jitter=0.025)
+    return _norm_stereo(_reverb(_pan_stereo(sc, -0.08), wet=0.52, space="cavern"), -1.0)
+
+
+def scream_banshee_supernatural(rng) -> np.ndarray:
+    dur = 3.3
+    n = int(dur * SR); tt = np.arange(n) / SR
+    f1 = 720.0 + 280.0 * np.sin(np.pi * np.clip(tt / 1.2, 0.0, 1.0)) - 190.0 * np.clip((tt - 1.2) / 1.5, 0.0, 1.0)
+    f2 = f1 * 1.045 + 32.0 * np.sin(2 * np.pi * 11.0 * tt)
+    env = np.minimum(1.0, tt / 0.04) * np.exp(-np.maximum(0.0, tt - 1.45) / 0.52) * np.minimum(1.0, (dur - tt) / 0.15)
+    s_l = _vocal_glottal_scream(rng, f1, env, scale=1.28, vowel_a="ae", vowel_b="eh", grit=0.42, subharm=0.36, breath=0.34)
+    s_r = _vocal_glottal_scream(rng, f2, env, scale=1.32, vowel_a="eh", vowel_b="ae", grit=0.45, subharm=0.42, breath=0.34)
+    # Metallic ghost overtone shimmer
+    ring = _filt(np.sin(2 * np.pi * 1480.0 * tt) * env, 900.0, 3800.0) * 0.18
+    buf = np.column_stack([s_l + ring, s_r - ring * 0.8])
+    return _norm_stereo(_reverb(buf, wet=0.48, space="cavern"), -0.8)
+
+
+def scream_demonic_possessed_roar(rng) -> np.ndarray:
+    dur = 3.1
+    n = int(dur * SR); tt = np.arange(n) / SR
+    f_hi = 360.0 + 130.0 * np.sin(np.pi * np.clip(tt / 0.85, 0.0, 1.0)) - 95.0 * np.clip((tt - 0.9) / 1.5, 0.0, 1.0)
+    f_lo = np.maximum(72.0, 118.0 - 42.0 * (tt / dur) + 12.0 * np.sin(2 * np.pi * 22.0 * tt))
+    env = np.minimum(1.0, tt / 0.05) * np.exp(-np.maximum(0.0, tt - 1.25) / 0.52) * np.minimum(1.0, (dur - tt) / 0.14)
+    human = _vocal_glottal_scream(rng, f_hi, env, scale=1.02, vowel_a="ah", vowel_b="oh", grit=0.46, subharm=0.45, breath=0.24)
+    demon = _vocal_glottal_scream(rng, f_lo, env, scale=0.80, vowel_a="oh", vowel_b="uh", grit=0.62, subharm=0.65, breath=0.30, jitter=0.07)
+    sub = np.sin(2 * np.pi * 58.0 * tt) * env * 0.35
+    buf = np.column_stack([human * 0.75 + demon * 0.85 + sub, human * 0.65 + demon * 0.92 + sub])
+    return _norm_stereo(_reverb(buf, wet=0.44, space="cavern"), -0.8)
+
+
+def scream_distant_corridor_echo(rng) -> np.ndarray:
+    dur = 3.6
+    n = int(dur * SR); tt = np.arange(n) / SR
+    f0 = 560.0 + 160.0 * np.sin(np.pi * np.clip(tt / 0.9, 0.0, 1.0)) - 130.0 * np.clip((tt - 0.95) / 1.4, 0.0, 1.0)
+    env = np.minimum(1.0, tt / 0.06) * np.exp(-np.maximum(0.0, tt - 1.05) / 0.42)
+    raw = _vocal_glottal_scream(rng, f0, env, scale=1.20, vowel_a="ah", vowel_b="eh", grit=0.30, subharm=0.28, breath=0.30)
+    muffled = _filt(raw, 280.0, 3200.0)
+    return _norm_stereo(_reverb(_pan_stereo(muffled, -0.25), wet=0.62, space="cavern"), -1.2)
+
+
+def scream_behind_closed_door(rng) -> np.ndarray:
+    dur = 2.8
+    n = int(dur * SR); tt = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+    f0 = 540.0 + 140.0 * np.sin(np.pi * tt / 1.3) - 90.0 * (tt / dur)
+    env = (0.35 + 0.65 * np.abs(np.sin(2 * np.pi * 1.4 * tt))) * np.minimum(1.0, tt / 0.06) * np.minimum(1.0, (dur - tt) / 0.25)
+    raw = _vocal_glottal_scream(rng, f0, env, scale=1.18, vowel_a="ah", vowel_b="uh", grit=0.32, subharm=0.28, breath=0.28)
+    # Heavy wall/door attenuation (< 850 Hz) + muffled desperate pounding on door
+    muffled = _filt(raw, 110.0, 860.0, order=3)
+    _place(buf, muffled, 0.0, gain=1.0, pan=0.12)
+    for k_t in [0.35, 0.68, 1.05, 1.38, 1.78]:
+        m = int(0.18 * SR); tk = np.arange(m) / SR
+        bang = _filt(np.sin(2 * np.pi * (88.0 - 30.0 * tk) * tk) * np.exp(-tk / 0.04) + 0.4 * _filt(rng.standard_normal(m), 90, 420) * np.exp(-tk / 0.025), 60.0, 520.0)
+        _place(buf, bang, k_t, gain=0.68, pan=0.14)
+    return _norm_stereo(_reverb(buf, wet=0.28, space="hall"), -1.0)
+
+
+def scream_falling_into_abyss(rng) -> np.ndarray:
+    dur = 3.2
+    n = int(dur * SR); tt = np.arange(n) / SR
+    # Smooth Doppler-style downward pitch slide (-9 semitones) + fading proximity
+    f0 = 610.0 * (2.0 ** (-9.0 * (tt / dur) / 12.0)) + 20.0 * np.sin(2 * np.pi * 8.5 * tt) * np.exp(-tt / 1.2)
+    env = np.minimum(1.0, tt / 0.04) * np.exp(-tt / 1.05) * np.minimum(1.0, (dur - tt) / 0.15)
+    sc = _vocal_glottal_scream(rng, f0, env, scale=1.16, vowel_a="ah", vowel_b="uh", grit=0.28, subharm=0.24, breath=0.28)
+    st = _pan_stereo(sc, 0.0)
+    wet = _reverb(st, wet=0.64, space="cavern")
+    # Emphasize dry early, wet late
+    mix = st * np.exp(-tt[:, None] / 1.1) * 0.55 + wet * 0.78
+    return _norm_stereo(mix, -1.0)
+
+
+def scream_choking_struggle_gasp(rng) -> np.ndarray:
+    dur = 2.7
+    n = int(dur * SR); tt = np.arange(n) / SR
+    f0 = 330.0 + 110.0 * np.sin(2 * np.pi * 2.2 * tt)
+    sputter = np.clip(np.sin(2 * np.pi * 5.2 * tt + 0.5 * np.sin(2 * np.pi * 1.4 * tt)), 0.0, 1.0) ** 1.4
+    env = np.minimum(1.0, tt / 0.05) * np.minimum(1.0, (dur - tt) / 0.25) * (0.25 + 0.75 * sputter)
+    choke = _vocal_glottal_scream(rng, f0, env, scale=1.08, vowel_a="uh", vowel_b="eh", grit=0.55, subharm=0.45, breath=0.52, jitter=0.06)
+    gasp = _breath_gasp(rng, 0.65, "inhale", scale=1.08)
+    buf = np.zeros((n, 2), dtype=np.float64)
+    _place(buf, choke, 0.0, gain=0.92)
+    _place(buf, gasp, 1.88, gain=0.72)
+    return _norm_stereo(_reverb(buf, wet=0.26, space="small"), -1.0)
+
+
+def scream_nightmare_wake_gasp(rng) -> np.ndarray:
+    dur = 1.9
+    n = int(dur * SR)
+    buf = np.zeros((n, 2), dtype=np.float64)
+    # Sharp sudden waking gasp + shaky half-scream exhale
+    g1 = _breath_gasp(rng, 0.34, "inhale", scale=1.15)
+    m = int(0.85 * SR); t2 = np.arange(m) / SR
+    f0 = 420.0 - 160.0 * (t2 / 0.85)
+    env = np.minimum(1.0, t2 / 0.025) * np.exp(-t2 / 0.26)
+    whimp = _vocal_glottal_scream(rng, f0, env, scale=1.14, vowel_a="ah", vowel_b="uh", grit=0.18, subharm=0.12, breath=0.55)
+    _place(buf, g1, 0.03, gain=1.0)
+    _place(buf, whimp, 0.38, gain=0.78)
+    _place(buf, _breath_gasp(rng, 0.42, "exhale", scale=1.1), 1.25, gain=0.48)
+    return _norm_stereo(_reverb(buf, wet=0.22, space="small"), -1.0)
+
+
+def scream_crowd_mass_panic(rng) -> np.ndarray:
+    dur = 3.8
+    n = int(dur * SR); tt = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+    specs = [
+        (0.05, 580.0, 1.22, -0.68, 2.8, "ah"),
+        (0.28, 310.0, 0.96, 0.62, 2.5, "uh"),
+        (0.55, 680.0, 1.28, -0.22, 2.9, "ae"),
+        (0.82, 410.0, 1.06, 0.26, 2.6, "eh"),
+    ]
+    for at, base_f, sc, pan, length, vow in specs:
+        m = int(length * SR); tm = np.arange(m) / SR
+        f0 = base_f + 135.0 * np.sin(np.pi * tm / length) + 18.0 * np.sin(2 * np.pi * 8.5 * tm)
+        env = np.minimum(1.0, tm / 0.06) * np.exp(-np.maximum(0.0, tm - length * 0.42) / 0.48) * np.minimum(1.0, (length - tm) / 0.15)
+        v = _vocal_glottal_scream(rng, f0, env, scale=sc, vowel_a=vow, vowel_b="ah", grit=0.35, subharm=0.30, breath=0.28)
+        _place(buf, v, at, gain=0.65, pan=pan)
+    return _norm_stereo(_reverb(buf, wet=0.48, space="hall"), -0.8)
+
+
+def scream_crying_sobbing_breakdown(rng) -> np.ndarray:
+    dur = 3.6
+    n = int(dur * SR); tt = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+    for i, (at, ln, f_base) in enumerate([(0.05, 0.72, 410.0), (0.88, 0.78, 435.0), (1.78, 0.85, 390.0), (2.72, 0.75, 360.0)]):
+        m = int(ln * SR); tm = np.arange(m) / SR
+        sob_hitch = np.clip(np.sin(2 * np.pi * 3.8 * tm), 0.15, 1.0)
+        f0 = f_base - 85.0 * (tm / ln) + 14.0 * np.sin(2 * np.pi * 6.5 * tm)
+        env = np.sin(np.pi * tm / ln) ** 1.3 * sob_hitch
+        cry = _vocal_glottal_scream(rng, f0, env, scale=1.18, vowel_a="uh", vowel_b="ah", grit=0.14, subharm=0.10, breath=0.46)
+        _place(buf, cry, at, gain=0.88, pan=-0.05)
+        if at + ln - 0.18 < dur - 0.35:
+            _place(buf, _breath_gasp(rng, 0.24, "inhale", scale=1.18), at + ln - 0.12, gain=0.55)
+    return _norm_stereo(_reverb(buf, wet=0.24, space="small"), -1.2)
+
+
+# =====================================================================
+# 08_horror_voices_and_whispers/ (16 neural horror voices & vocalizations)
+# =====================================================================
+
+def _render_voice_clip(st_voice: np.ndarray, total_pad_end: float = 0.85, target_db: float = -1.2) -> np.ndarray:
+    pad = np.vstack([st_voice, np.zeros((int(total_pad_end * SR), 2), dtype=np.float64)])
+    return _norm_stereo(pad, target_db)
+
+
+def voice_ghost_behind_you(rng) -> np.ndarray:
+    mono = _speak_mono("Don't... look... behind you.", voice="af_bella", speed=0.80)
+    wh = _whisperize(mono, rng) * 0.86 + _filt(mono, 260.0, 2600.0) * 0.22
+    st = np.column_stack([wh, np.roll(wh, int(0.012 * SR)) * 0.92])
+    pre = _reverse_pre_echo(st, lead_s=0.65, wet=0.65, level=0.35)
+    return _render_voice_clip(_reverb(pre, wet=0.48, space="cavern"), 1.0, -1.2)
+
+
+def voice_child_let_me_in(rng) -> np.ndarray:
+    mono = _speak_mono("Please... let me inside.", voice="af_sky", speed=0.78)
+    shifted = _pitch_keep_len(mono, 1.5)
+    dry_st = _pan_stereo(shifted, -0.10)
+    wh = _pan_stereo(_whisperize(mono, rng) * 0.30, 0.14)
+    m = min(dry_st.shape[0], wh.shape[0])
+    mix = dry_st[:m] + wh[:m]
+    pre = _reverse_pre_echo(mix, lead_s=0.55, wet=0.62, level=0.26)
+    return _render_voice_clip(_reverb(pre, wet=0.46, space="cavern"), 1.1, -1.2)
+
+
+def voice_demon_get_out(rng) -> np.ndarray:
+    mono = _speak_mono("Get... out... now.", voice="am_puck", speed=0.78)
+    low1 = _pitch_keep_len(mono, -5.0)
+    low2 = _pitch_keep_len(mono, -10.5)
+    growl = _soft_clip(low1 * 0.72 + low2 * 0.78 + _filt(mono, 180.0, 3200.0) * 0.35, 1.8)
+    st = np.column_stack([growl, np.roll(low2, int(0.008 * SR)) * 0.85 + low1 * 0.45])
+    pre = _reverse_pre_echo(st, lead_s=0.60, wet=0.70, level=0.32)
+    n = pre.shape[0]; tt = np.arange(n) / SR
+    sub = np.sin(2 * np.pi * 48.0 * tt) * np.exp(-tt / 2.2) * 0.25
+    pre[:, 0] += sub; pre[:, 1] += sub
+    return _render_voice_clip(_reverb(pre, wet=0.50, space="cavern"), 1.15, -0.8)
+
+
+def voice_whisper_hello_is_anyone_there(rng) -> np.ndarray:
+    mono = _speak_mono("Hello?... Is someone there?", voice="af_bella", speed=0.90)
+    n_lead = int(0.32 * SR)
+    gasp = _breath_gasp(rng, 0.28, "inhale", scale=1.15) * 0.55
+    speech = _filt(mono, 160.0, 6500.0)
+    m = np.concatenate([np.zeros(n_lead), speech])
+    _g = np.pad(gasp, (0, max(0, len(m) - len(gasp))))[:len(m)]
+    st = _pan_stereo(m + _g * 0.55, 0.0)
+    return _render_voice_clip(_reverb(st, wet=0.38, space="hall"), 0.9, -1.5)
+
+
+def voice_man_panicked_run(rng) -> np.ndarray:
+    mono = _speak_mono("Run! Run right now, don't stop!", voice="am_adam", speed=1.18)
+    st = _pan_stereo(mono, 0.0)
+    buf = np.zeros((st.shape[0] + int(0.8 * SR), 2), dtype=np.float64)
+    _place(buf, _breath_gasp(rng, 0.16, "inhale", scale=1.0), 0.02, gain=0.55)
+    _place(buf, st, 0.18, gain=1.0)
+    return _norm_stereo(_reverb(buf, wet=0.28, space="small"), -1.0)
+
+
+def voice_narrator_it_was_never_empty(rng) -> np.ndarray:
+    mono = _speak_mono("You locked the door... but something was already inside.", voice="af_nicole", speed=1.02)
+    # Warm dark cinema presence without drowning narration clarity
+    warm = mono + _filt(mono, 90.0, 260.0) * 0.22
+    st = _pan_stereo(warm, 0.0)
+    return _render_voice_clip(_reverb(st, wet=0.22, space="small"), 0.9, -1.2)
+
+
+def voice_oldman_dont_answer_door(rng) -> np.ndarray:
+    mono = _speak_mono("Whatever knocks after midnight... do not open that door.", voice="am_santa", speed=0.90)
+    gravel = _pitch_keep_len(mono, -1.5)
+    st = _pan_stereo(gravel, -0.05)
+    return _render_voice_clip(_reverb(st, wet=0.34, space="hall"), 0.95, -1.2)
+
+
+def voice_oldlady_i_saw_its_face(rng) -> np.ndarray:
+    mono = _speak_mono("I saw it standing by the window... watching us.", voice="bf_lily", speed=0.92)
+    tt = np.arange(len(mono)) / SR
+    tremor = mono * (0.90 + 0.10 * np.sin(2 * np.pi * 6.8 * tt))
+    return _render_voice_clip(_reverb(_pan_stereo(tremor, 0.05), wet=0.36, space="hall"), 0.95, -1.2)
+
+
+def voice_radio_911_distress(rng) -> np.ndarray:
+    mono = _speak_mono("Something is inside my house! Please hurry!", voice="af_bella", speed=1.14)
+    rad = _radio_eq(mono, rng)
+    return _render_voice_clip(_reverb(_pan_stereo(rad, 0.0), wet=0.22, space="small"), 0.65, -1.0)
+
+
+def voice_counting_one_two_three(rng) -> np.ndarray:
+    p1 = _speak_mono("One... two... three...", voice="af_sky", speed=0.76)
+    p2_raw = _speak_mono("I found you.", voice="am_puck", speed=0.80)
+    p2_low = _pitch_keep_len(p2_raw, -5.5) + _whisperize(p2_raw, rng) * 0.45
+    gap = np.zeros(int(0.45 * SR), dtype=np.float64)
+    l_ch = np.concatenate([p1 * 0.85, gap, p2_low])
+    r_ch = np.concatenate([np.roll(p1, int(0.014 * SR)) * 0.85, gap, np.roll(p2_low, -int(0.008 * SR))])
+    st = _reverse_pre_echo(np.column_stack([l_ch, r_ch]), lead_s=0.40, wet=0.60, level=0.24)
+    return _render_voice_clip(_reverb(st, wet=0.48, space="cavern"), 1.0, -1.0)
+
+
+def voice_ghost_help_me_echo(rng) -> np.ndarray:
+    mono = _speak_mono("Help me... please help me...", voice="af_nova", speed=0.84)
+    ghost = _whisperize(mono, rng) * 0.55 + _filt(mono, 320.0, 3400.0) * 0.65
+    n = len(ghost); tt = np.arange(n) / SR
+    pan_sweep = np.linspace(0.55, -0.55, n)
+    ang = (pan_sweep + 1.0) * 0.25 * np.pi
+    st = np.column_stack([ghost * np.cos(ang), ghost * np.sin(ang)])
+    return _render_voice_clip(_reverb(st, wet=0.58, space="cavern"), 1.15, -1.2)
+
+
+def voice_demon_you_cant_escape(rng) -> np.ndarray:
+    txt = "There is nowhere to hide... we see you."
+    main = _speak_mono(txt, voice="am_puck", speed=0.82)
+    wh_raw = _speak_mono(txt, voice="af_bella", speed=0.84)
+    d_low = _pitch_keep_len(main, -7.0)
+    wh_l = _whisperize(wh_raw, rng)
+    wh_r = np.roll(_whisperize(wh_raw, rng), int(0.025 * SR))
+    m = min(len(d_low), len(wh_l), len(wh_r))
+    l_ch = d_low[:m] * 0.78 + wh_l[:m] * 0.62
+    r_ch = np.roll(d_low[:m], int(0.010 * SR)) * 0.78 + wh_r[:m] * 0.62
+    pre = _reverse_pre_echo(np.column_stack([l_ch, r_ch]), lead_s=0.65, wet=0.65, level=0.30)
+    return _render_voice_clip(_reverb(pre, wet=0.50, space="cavern"), 1.1, -1.0)
+
+
+def voice_creepy_child_giggle(rng) -> np.ndarray:
+    dur = 2.8
+    n = int(dur * SR)
+    buf = np.zeros((n, 2), dtype=np.float64)
+    # Fragmented eerie staccato childlike giggle syllables ascending/descending
+    syllables = [(0.15, 0.14, 590.0), (0.34, 0.13, 660.0), (0.52, 0.15, 720.0), (0.76, 0.13, 620.0), (0.96, 0.18, 540.0), (1.30, 0.16, 680.0), (1.52, 0.22, 560.0)]
+    for idx, (at, ln, f_val) in enumerate(syllables):
+        m = int(ln * SR); tm = np.arange(m) / SR
+        f0 = f_val + 45.0 * np.sin(np.pi * tm / ln)
+        env = np.sin(np.pi * tm / ln) ** 1.5
+        syl = _vocal_glottal_scream(rng, f0, env, scale=1.36, vowel_a="eh", vowel_b="ah", grit=0.08, subharm=0.04, breath=0.45, n_harm=10)
+        _place(buf, syl, at, gain=0.88 - 0.05 * idx, pan=-0.22 + 0.07 * idx)
+    return _norm_stereo(_reverb(buf, wet=0.52, space="cavern"), -1.2)
+
+
+def voice_manic_sinister_laugh(rng) -> np.ndarray:
+    dur = 3.2
+    n = int(dur * SR)
+    buf = np.zeros((n, 2), dtype=np.float64)
+    # Slow menacing low chuckles swelling into sinister madness
+    bursts = [(0.10, 0.22, 165.0), (0.42, 0.22, 180.0), (0.74, 0.24, 198.0), (1.06, 0.25, 225.0), (1.40, 0.28, 250.0), (1.76, 0.36, 210.0)]
+    for idx, (at, ln, f_val) in enumerate(bursts):
+        m = int(ln * SR); tm = np.arange(m) / SR
+        f0 = f_val - 28.0 * (tm / ln) + 12.0 * np.sin(2 * np.pi * 6.0 * tm)
+        env = np.sin(np.pi * tm / ln) ** 1.25
+        syl = _vocal_glottal_scream(rng, f0, env, scale=0.92, vowel_a="ah", vowel_b="oh", grit=0.28, subharm=0.24, breath=0.35, n_harm=14)
+        _place(buf, syl, at, gain=0.72 + 0.05 * idx, pan=0.05 if idx % 2 else -0.05)
+    return _norm_stereo(_reverb(buf, wet=0.42, space="hall"), -1.0)
+
+
+def voice_eerie_humming_lullaby(rng) -> np.ndarray:
+    dur = 10.0
+    n = int(dur * SR)
+    buf = np.zeros((n, 2), dtype=np.float64)
+    # Haunting C-minor lullaby hum (C4 - Eb4 - G4 - F#4 - F4 - Eb4 - C4)
+    notes = [
+        (0.2, 1.3, 261.63), (1.6, 1.2, 311.13), (2.9, 1.5, 392.00),
+        (4.5, 1.3, 369.99), (5.9, 1.2, 349.23), (7.2, 1.8, 311.13),
+    ]
+    for at, ln, f_val in notes:
+        m = int(ln * SR); tm = np.arange(m) / SR
+        f0 = f_val * (1.0 + 0.008 * np.sin(2 * np.pi * 5.1 * tm))
+        env = np.minimum(1.0, tm / 0.18) * np.minimum(1.0, (ln - tm) / 0.25)
+        hum = _vocal_glottal_scream(rng, f0, env, scale=1.18, vowel_a="mm", vowel_b="uh", grit=0.04, subharm=0.02, breath=0.38, jitter=0.012, n_harm=10)
+        _place(buf, hum, at, gain=0.82, pan=-0.08)
+    buf += _sub_drone(n, 65.41, seed=815) * 0.08
+    buf = _loop_seamless(_reverb(buf, wet=0.52, space="cavern"), 2.0)
+    return _norm_stereo(buf, -1.8)
+
+
+def voice_frantic_panic_breathing(rng) -> np.ndarray:
+    dur = 5.5
+    n = int(dur * SR); tt = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+    at = 0.08
+    for i in range(7):
+        in_len = max(0.22, 0.34 - 0.015 * i)
+        ex_len = max(0.24, 0.36 - 0.015 * i)
+        inh = _breath_gasp(rng, in_len, "inhale", scale=1.14)
+        exh = _breath_gasp(rng, ex_len, "exhale", scale=1.14)
+        # Faint shaky vocal-cord tremor inside exhale
+        m = len(exh); tm = np.arange(m) / SR
+        f0 = np.full(m, 290.0) - 50.0 * (tm / ex_len)
+        trem = _vocal_glottal_scream(rng, f0, np.sin(np.pi * tm / ex_len) ** 2.0, scale=1.14, vowel_a="uh", vowel_b="uh", grit=0.08, subharm=0.0, breath=0.65, n_harm=6) * 0.18
+        _place(buf, inh, at, gain=0.88)
+        _place(buf, exh + trem, at + in_len + 0.03, gain=0.94)
+        at += in_len + ex_len + 0.06
+    return _norm_stereo(_reverb(buf, wet=0.22, space="small"), -1.2)
+
+
+# =====================================================================
 # CATALOG & RENDERER
 # =====================================================================
 
@@ -1019,6 +1683,38 @@ CATALOG: List[Tuple[str, str, Callable, int, bool, str]] = [
     ("06_horror_sfx_cues", "12_sfx_body_thud_fall", sfx_body_thud_fall, 612, False, "Heavy dull thud collapsing onto wooden floor"),
     ("06_horror_sfx_cues", "13_sfx_phone_vibrate_table", sfx_phone_vibrate_table, 613, False, "Late-night phone buzz-buzz vibrating on wooden table"),
     ("06_horror_sfx_cues", "14_sfx_floorboard_groan", sfx_floorboard_groan, 614, False, "Single tense wooden floorboard groaning under weight"),
+
+    ("07_screaming_sounds", "01_scream_female_pure_terror", scream_female_pure_terror, 701, False, "Sharp panic gasp into piercing woman's full-throat terror scream"),
+    ("07_screaming_sounds", "02_scream_male_agony_pain", scream_male_agony_pain, 702, False, "Deep visceral male scream of agony with chest break & exhale"),
+    ("07_screaming_sounds", "03_scream_sudden_shock_yelp", scream_sudden_shock_yelp, 703, False, "Explosive jumpscare female shriek cut off into sudden dead silence"),
+    ("07_screaming_sounds", "04_scream_male_sudden_startle", scream_male_sudden_startle, 704, False, "Instantaneous startled man's shout-scream for tight scare cuts"),
+    ("07_screaming_sounds", "05_scream_child_ghost_wail", scream_child_ghost_wail, 705, False, "Haunting fragile childlike ghost shriek echoing in cavern"),
+    ("07_screaming_sounds", "06_scream_banshee_supernatural", scream_banshee_supernatural, 706, False, "Unnatural supernatural banshee shriek with metallic harmonic tail"),
+    ("07_screaming_sounds", "07_scream_demonic_possessed_roar", scream_demonic_possessed_roar, 707, False, "Possessed dual-layer scream blending human shriek + 78 Hz demon roar"),
+    ("07_screaming_sounds", "08_scream_distant_corridor_echo", scream_distant_corridor_echo, 708, False, "Terrified woman's scream echoing down a long dark hallway"),
+    ("07_screaming_sounds", "09_scream_behind_closed_door", scream_behind_closed_door, 709, False, "Desperate muffled screaming + frantic pounding behind locked door"),
+    ("07_screaming_sounds", "10_scream_falling_into_abyss", scream_falling_into_abyss, 710, False, "Doppler-falling scream dropping -9 semitones into abyss"),
+    ("07_screaming_sounds", "11_scream_choking_struggle_gasp", scream_choking_struggle_gasp, 711, False, "Constricted strangled struggle breaking into ragged desperate gasp"),
+    ("07_screaming_sounds", "12_scream_nightmare_wake_gasp", scream_nightmare_wake_gasp, 712, False, "Violent sleep-paralysis waking gasp + shaky terrified exhale"),
+    ("07_screaming_sounds", "13_scream_crowd_mass_panic", scream_crowd_mass_panic, 713, False, "Wide stereo overlapping crowd panic screams in large hall"),
+    ("07_screaming_sounds", "14_scream_crying_sobbing_breakdown", scream_crying_sobbing_breakdown, 714, False, "Terrified choking sobs & trembling breath breaking into wail"),
+
+    ("08_horror_voices_and_whispers", "01_voice_ghost_behind_you", voice_ghost_behind_you, 801, False, "Reverse-reverb whisper: 'Don't look behind you...' (af_bella)"),
+    ("08_horror_voices_and_whispers", "02_voice_child_let_me_in", voice_child_let_me_in, 802, False, "Eerie slow child ghost voice: 'Please... let me inside.' (af_sky)"),
+    ("08_horror_voices_and_whispers", "03_voice_demon_get_out", voice_demon_get_out, 803, False, "Deep layered demonic entity voice: 'Get... out... now.' (am_puck)"),
+    ("08_horror_voices_and_whispers", "04_voice_whisper_hello_is_anyone_there", voice_whisper_hello_is_anyone_there, 804, False, "Tense shaky protagonist asking: 'Hello?... Is someone there?'"),
+    ("08_horror_voices_and_whispers", "05_voice_man_panicked_run", voice_man_panicked_run, 805, False, "Urgent breathless warning: 'Run! Run right now, don't stop!'"),
+    ("08_horror_voices_and_whispers", "06_voice_narrator_it_was_never_empty", voice_narrator_it_was_never_empty, 806, False, "Dark Scroll Kaos narrator hook: 'You locked the door... but something was already inside.'"),
+    ("08_horror_voices_and_whispers", "07_voice_oldman_dont_answer_door", voice_oldman_dont_answer_door, 807, False, "Ominous old man warning: 'Whatever knocks after midnight... do not open that door.'"),
+    ("08_horror_voices_and_whispers", "08_voice_oldlady_i_saw_its_face", voice_oldlady_i_saw_its_face, 808, False, "Trembling old woman: 'I saw it standing by the window... watching us.'"),
+    ("08_horror_voices_and_whispers", "09_voice_radio_911_distress", voice_radio_911_distress, 809, False, "Static-filtered 911/walkie distress call: 'Something is inside my house! Please hurry!'"),
+    ("08_horror_voices_and_whispers", "10_voice_counting_one_two_three", voice_counting_one_two_three, 810, False, "Child countdown ('One... two... three...') flipping to demon 'I found you.'"),
+    ("08_horror_voices_and_whispers", "11_voice_ghost_help_me_echo", voice_ghost_help_me_echo, 811, False, "Spectral panning pleading voice: 'Help me... please help me...'"),
+    ("08_horror_voices_and_whispers", "12_voice_demon_you_cant_escape", voice_demon_you_cant_escape, 812, False, "Twin entity + binaural whispers: 'There is nowhere to hide... we see you.'"),
+    ("08_horror_voices_and_whispers", "13_voice_creepy_child_giggle", voice_creepy_child_giggle, 813, False, "Fragmented creepy childlike giggle echoing across dark hall"),
+    ("08_horror_voices_and_whispers", "14_voice_manic_sinister_laugh", voice_manic_sinister_laugh, 814, False, "Low ominous entity chuckle rising into unsettling sinister laugh"),
+    ("08_horror_voices_and_whispers", "15_voice_eerie_humming_lullaby", voice_eerie_humming_lullaby, 815, True, "Haunting soft minor ghost humming lullaby (loopable)"),
+    ("08_horror_voices_and_whispers", "16_voice_frantic_panic_breathing", voice_frantic_panic_breathing, 816, False, "Fast trembling panicked breathing with shaky fearful exhales"),
 ]
 
 
@@ -1026,11 +1722,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="voice", help="Output folder name (default: voice)")
     ap.add_argument("--ffmpeg", default="ffmpeg", help="FFmpeg binary path for MP3 conversion")
+    ap.add_argument("--models", default="", help="Folder holding kokoro-v1.0.onnx and voices-v1.0.bin")
     ap.add_argument("--no-mp3", action="store_true", help="Skip MP3 encoding")
     args = ap.parse_args()
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    kokoro_active = _init_kokoro(args.models)
+    print(f"Neural Kokoro voice engine active: {kokoro_active}")
 
     has_ffmpeg = False
     if not args.no_mp3:
@@ -1042,9 +1741,10 @@ def main():
 
     manifest_items = []
     readme_lines = [
-        "# Voice & Horror/Mystery Sound Pack",
+        "# Voice, Screams & Horror/Mystery Sound Pack",
         "",
         "Rendered cleanly at **48 kHz Stereo** (`.wav` lossless + `.mp3` 320 kbps).",
+        "Includes BGM (`01_`), mystery stings (`02_`), jumpscares (`03_`), risers (`04_`), ambiences (`05_`), SFX (`06_`), screams (`07_`), and horror voices & whispers (`08_`).",
         "Drop any track from `01_background_music/` straight into `story/music.wav` in your Scroll Kaos / 3D-POV project to replace the default music bed!",
         "",
         "## Track Index",
@@ -1101,11 +1801,12 @@ def main():
     (out_dir / "manifest.json").write_text(json.dumps({
         "sample_rate": SR,
         "channels": 2,
+        "kokoro_active": kokoro_active,
         "count": len(manifest_items),
         "tracks": manifest_items,
     }, indent=2), encoding="utf-8")
     (out_dir / "README.md").write_text("\n".join(readme_lines) + "\n", encoding="utf-8")
-    print(f"\nDone: rendered {len(manifest_items)} tracks into {out_dir} (mp3={'yes' if has_ffmpeg else 'no'}).")
+    print(f"\nDone: rendered {len(manifest_items)} tracks into {out_dir} (mp3={'yes' if has_ffmpeg else 'no'}, kokoro={kokoro_active}).")
 
 
 if __name__ == "__main__":
