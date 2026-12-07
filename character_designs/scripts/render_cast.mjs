@@ -28,7 +28,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     page.on('pageerror', (e) => console.error('[PAGEERROR]', p, e));
     await page.goto(`http://127.0.0.1:${port}/${p}`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => window.__RENDER_DONE__ === true || window.__RENDER_ERROR__, { timeout: 90000 });
+    await page.waitForFunction(() => window.__RENDER_DONE__ === true || window.__RENDER_ERROR__, null, { timeout: 180000 });
     const err = await page.evaluate(() => window.__RENDER_ERROR__);
     if (err) { console.error('ERROR', p, err); failed++; await page.close(); continue; }
     const name = (new URLSearchParams(p.split('?')[1] || '').get('c')) || path.basename(p, '.html');

@@ -1,15 +1,20 @@
 /* Shared studio lighting + ink-outline compositor for all cast sheets (same look as Leo's sheet). */
 export function addStudioLighting(THREE, scene, withShadow = false) {
-  scene.add(new THREE.HemisphereLight(0xfffaf6, 0xddd6d0, 1.54));
-  const key = new THREE.DirectionalLight(0xfffdf9, 1.44);
+  scene.add(new THREE.HemisphereLight(0xfffaf6, 0xddd6d0, 1.48));
+  const key = new THREE.DirectionalLight(0xfffdf9, 1.32);
   key.position.set(-0.9, 3.1, 4.4);
-  if (withShadow) {
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1 });
-    key.shadow.bias = -0.0005;
-  }
   scene.add(key);
+  // soft warm "sun" from the front-right: gives the long, soft floor shadows of the reference sheets
+  const sun = new THREE.DirectionalLight(0xffe6cc, 0.28);
+  sun.position.set(3.4, 1.15, -1.2);
+  if (withShadow) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 4, bottom: -3, near: 0.1, far: 20 });
+    sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 6;
+  }
+  scene.add(sun);
   const fill = new THREE.DirectionalLight(0xf6f6ff, 0.9);
   fill.position.set(2.0, 1.5, 3.8);
   scene.add(fill);

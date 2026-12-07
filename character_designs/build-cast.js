@@ -161,7 +161,7 @@ function createCastEyeTexture(THREE, o) {
     const c = new THREE.Color(iris);
     const light = '#' + c.clone().lerp(new THREE.Color('#ffffff'), 0.22).getHexString();
     const dark = '#' + c.clone().multiplyScalar(0.55).getHexString();
-    const irisR = w * 0.36 * irisScale;
+    const irisR = w * 0.38 * irisScale;
     const irisY = cy + (expression === 'neutral' ? 3 : 0);
     const ig = ctx.createRadialGradient(cx, irisY, irisR * 0.22, cx, irisY, irisR);
     ig.addColorStop(0, light);
@@ -182,12 +182,12 @@ function createCastEyeTexture(THREE, o) {
     ctx.restore();
 
     ctx.strokeStyle = '#2e1a13';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx - 3, ry - 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx - 2, ry - 2, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = '#291711';
-    ctx.lineWidth = 18;
+    ctx.lineWidth = 11;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 1.02 * Math.PI, 1.98 * Math.PI);
@@ -267,7 +267,7 @@ function hairShellGeo(THREE, hemY, o = {}) {
       const at = (th) => {
         const ny = Math.cos(th);
         const s = Math.sin(th);
-        const [hx, hy, hz] = headShapeAt(s * Math.sin(phi), ny, s * Math.cos(phi));
+        const [hx, hy, hz] = castHeadAt(s * Math.sin(phi), ny, s * Math.cos(phi));
         const b = bulge ? bulge(phi, ny) : 1;
         return [hx * sx * b, hy * (sy + crown * Math.pow(Math.max(0, ny), 1.5)) + 0.002, hz * sz * b - 0.002];
       };
@@ -307,9 +307,21 @@ function hairShellGeo(THREE, hemY, o = {}) {
   return g;
 }
 
+// Cast head: wider, rounder, fuller-jawed than Leo's original egg shape (matches the drawn sheets)
+export const HS = { x: 1.13, y: 0.935, z: 1.04 };
+function castHeadAt(nx, ny, nz) {
+  let [x, y, z] = headShapeAt(nx, ny, nz);
+  if (y < 0) {
+    const t = Math.min(1, -y / HEAD_RY);
+    x *= 1 + 0.075 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (1 - 0.35 * t);
+    z *= 1 + 0.03 * Math.sin(Math.PI * t);
+  }
+  return [x * HS.x, y * HS.y, z * HS.z];
+}
+
 function headSurf(phi, th, k = 1.0) {
   const s = Math.sin(th);
-  const [x, y, z] = headShapeAt(s * Math.sin(phi), Math.cos(th), s * Math.cos(phi));
+  const [x, y, z] = castHeadAt(s * Math.sin(phi), Math.cos(th), s * Math.cos(phi));
   return [x * k, y * k, z * k];
 }
 
@@ -321,7 +333,7 @@ function buildHair(THREE, H, P) {
   const g = new THREE.Group();
   if (style === 'none') return g;
   if (style === 'scallop') {
-    g.add(tagPart(new THREE.Mesh(buildSculptedHairGeometry(THREE), mat), 15));
+    g.add(tagPart(new THREE.Mesh(buildSculptedHairGeometry(THREE).scale(HS.x * 1.012, HS.y * 1.03, HS.z * 1.01).translate(0, -0.006, 0), mat), 15));
     return g;
   }
   if (style === 'neat') {
@@ -385,19 +397,19 @@ function buildHair(THREE, H, P) {
       g.add(makeTubeSeam(THREE, pts, 0.0017, '#5a3214'));
     });
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.155, -0.15),
-      new THREE.Vector3(0, 0.225, -0.245),
-      new THREE.Vector3(0, 0.17, -0.335),
-      new THREE.Vector3(0, 0.02, -0.37),
-      new THREE.Vector3(0, -0.15, -0.335),
-      new THREE.Vector3(0, -0.265, -0.265),
-      new THREE.Vector3(0, -0.3, -0.205),
+      new THREE.Vector3(0, 0.1, -0.17),
+      new THREE.Vector3(0, 0.15, -0.27),
+      new THREE.Vector3(0, 0.09, -0.345),
+      new THREE.Vector3(0, -0.04, -0.365),
+      new THREE.Vector3(0, -0.18, -0.325),
+      new THREE.Vector3(0, -0.275, -0.265),
+      new THREE.Vector3(0, -0.31, -0.205),
     ]);
     const pg = tubeGeo(THREE, curve, (u) => Math.max(0.004, u < 0.18 ? lerp(0.05, 0.078, u / 0.18) : 0.078 * Math.pow(1 - (u - 0.18) / 0.82, 0.7)), { segT: 48, segR: 18, caps: true, squash: 0.8 });
     g.add(tagPart(new THREE.Mesh(pg, mat), 17));
     const tie = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.018, 12, 24), M(THREE, hc.tie || '#9b4bc0', 0.7));
-    tie.position.set(0, 0.168, -0.175);
-    tie.rotation.x = 0.85;
+    tie.position.set(0, 0.118, -0.2);
+    tie.rotation.x = 1.05;
     g.add(tagPart(tie, 18));
     return g;
   }
@@ -612,6 +624,7 @@ function buildHelmet(THREE, cfg) {
       g.add(tagPart(r, 94));
     });
   }
+  g.scale.set(1.1, 1, 1.04);
   return g;
 }
 
@@ -717,7 +730,7 @@ export function buildCastHead(THREE, spec, expression = 'neutral', o = {}) {
   const geo = new THREE.SphereGeometry(1, 68, 52);
   const a = geo.attributes.position;
   for (let i = 0; i < a.count; i++) {
-    const [x, y, z] = headShapeAt(a.getX(i), a.getY(i), a.getZ(i));
+    const [x, y, z] = castHeadAt(a.getX(i), a.getY(i), a.getZ(i));
     a.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -730,11 +743,11 @@ export function buildCastHead(THREE, spec, expression = 'neutral', o = {}) {
   const earOut = H.earOut || 0;
   if (H.ears !== false) [-1, 1].forEach((side, i) => {
     const ear = new THREE.Mesh(earGeo, skinMat);
-    ear.position.set(side * (0.178 + earOut), -0.026, -0.015);
+    ear.position.set(side * (0.2 + earOut), -0.03, -0.012);
     ear.rotation.y = side * -0.18;
     head.add(tagPart(ear, 11 + i));
     const cav = new THREE.Mesh(cavGeo, earInner);
-    cav.position.set(side * (0.18 + earOut), -0.026, 0.002);
+    cav.position.set(side * (0.202 + earOut), -0.03, 0.005);
     cav.rotation.y = side * -0.18;
     cav.userData.noOutline = true;
     head.add(cav);
@@ -746,43 +759,47 @@ export function buildCastHead(THREE, spec, expression = 'neutral', o = {}) {
     const bMat = new THREE.MeshBasicMaterial({ map: blushTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     [-1, 1].forEach((side) => {
       const b = new THREE.Mesh(new THREE.PlaneGeometry(0.092, 0.056), bMat);
-      b.position.set(side * 0.09, -0.058, 0.155);
-      b.rotation.set(0.08, side * 0.46, 0);
+      b.position.set(side * 0.108, -0.06, 0.172);
+      b.rotation.set(0.08, side * 0.52, 0);
       b.userData.noOutline = true;
       head.add(b);
     });
   }
 
-  const noseGeo = new THREE.SphereGeometry(0.026, 24, 18);
-  noseGeo.scale(1.0, 0.92, 1.0);
+  const noseGeo = new THREE.SphereGeometry(0.031, 24, 18);
+  noseGeo.scale(1.05, 0.95, 0.95);
   const nose = new THREE.Mesh(noseGeo, H.noseColor ? M(THREE, H.noseColor, 0.85) : skinMat);
-  nose.position.set(0, -0.038, 0.172);
+  nose.position.set(0, -0.036, 0.181);
   head.add(tagPart(nose, 10, true));
 
-  const eyePlane = new THREE.PlaneGeometry(0.094, 0.11, 10, 10);
+  const eyePlane = new THREE.PlaneGeometry(0.09, 0.104, 10, 10);
   const ep = eyePlane.attributes.position;
   for (let i = 0; i < ep.count; i++) ep.setZ(i, -(ep.getX(i) ** 2 * 1.9 + ep.getY(i) ** 2 * 1.1));
   eyePlane.computeVertexNormals();
   [-1, 1].forEach((side) => {
     const tex = createCastEyeTexture(THREE, { iris: H.iris || P.eyeIris || '#562818', irisScale: E.iris || 1, expression, lashes: H.lashes || 0, side, mimic: !!E.mimic });
     const eye = new THREE.Mesh(eyePlane, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, polygonOffset: true, polygonOffsetFactor: -4 }));
-    eye.position.set(side * 0.064, -0.004, 0.173);
-    eye.rotation.y = side * 0.34;
+    eye.position.set(side * 0.079, -0.006, 0.178);
+    eye.rotation.y = side * 0.4;
     eye.userData.noOutline = true;
     head.add(eye);
     const brow = buildEyebrowMesh(THREE, browMat);
     const bs = (H.browR || 0.0105) / 0.0105;
     brow.scale.set(1, bs, bs);
-    brow.position.set(side * 0.064, E.brow[0], 0.168);
-    brow.rotation.set(0, side * 0.28, side * E.brow[1]);
+    brow.position.set(side * 0.08, E.brow[0] - 0.002, 0.172);
+    brow.rotation.set(0, side * 0.36, side * E.brow[1]);
     head.add(brow);
   });
 
-  const mouthDY = H.mustache ? (E.mouth === 'teeth' ? -0.024 : -0.008) : 0;
-  head.add(buildMouth(THREE, E.mouth, P, mouthDY));
+  const mouthDY = H.mustache ? (E.mouth === 'teeth' ? -0.026 : -0.016) : 0;
+  const mouth = buildMouth(THREE, E.mouth, P, mouthDY);
+  mouth.position.set(0, -0.012, 0.01);
+  mouth.scale.set(1.25, 1.05, 1);
+  head.add(mouth);
   if (H.mustache) {
     const mu = buildMustache(THREE, (H.hair && H.hair.color) || P.hair);
-    mu.position.set(0, -0.062, 0.166);
+    mu.position.set(0, -0.07, 0.182);
+    mu.scale.set(1.32, 1.4, 1.1);
     head.add(mu);
   }
   if (helmet && H.helmet) head.add(buildHelmet(THREE, H.helmet));
@@ -878,17 +895,19 @@ function torsoPatch(THREE, T, o) {
 
 function armCurve(THREE, side) {
   return new THREE.CatmullRomCurve3([
-    new THREE.Vector3(side * 0.128, 1.302, -0.004),
-    new THREE.Vector3(side * 0.21, 1.135, 0.003),
-    new THREE.Vector3(side * 0.278, 0.935, 0.01),
-    new THREE.Vector3(side * 0.308, 0.822, 0.014),
+    new THREE.Vector3(side * 0.13, 1.3, -0.004),
+    new THREE.Vector3(side * 0.205, 1.15, 0.0),
+    new THREE.Vector3(side * 0.252, 1.02, 0.004),
+    new THREE.Vector3(side * 0.288, 0.92, 0.012),
+    new THREE.Vector3(side * 0.31, 0.822, 0.016),
   ]);
 }
 function sleeveR(t) {
   let r;
-  if (t < 0.08) r = 0.052;
-  else if (t < 0.6) r = 0.052 + 0.007 * Math.sin(((t - 0.08) / 0.52) * Math.PI * 0.55);
-  else r = 0.059 - 0.007 * ((t - 0.6) / 0.4);
+  if (t < 0.1) r = 0.05 - 0.004 * (1 - t / 0.1);
+  else if (t < 0.5) r = 0.05 - 0.006 * Math.sin(((t - 0.1) / 0.4) * Math.PI * 0.5);
+  else if (t < 0.85) r = 0.044 + 0.006 * sstep(0.5, 0.85, t);
+  else r = 0.05;
   return r;
 }
 
@@ -1093,7 +1112,7 @@ export function buildCastCharacter(THREE, spec, expression = 'neutral', blushTex
   const silver = M(THREE, '#cfccc4', 0.5, 0.2);
 
   const head = buildCastHead(THREE, spec, expression, { blushTex, helmet: opts.helmet !== false });
-  head.position.set(0, 1.615, 0);
+  head.position.set(0, 1.592, 0);
   root.add(head);
 
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.074, 0.095, 24), skin);
@@ -1249,18 +1268,18 @@ export function buildCastCharacter(THREE, spec, expression = 'neutral', blushTex
     const curve = armCurve(THREE, side);
     const k = turnout ? 1.2 : 1;
     if (shortSleeve) {
-      const sl = new THREE.Mesh(tubeGeo(THREE, curve, (u, t) => sleeveR(t) * 1.12 * (t < 0.01 ? 0.85 : 1), { t0: 0, t1: 0.42, segT: 16, segR: 24, zScale: 0.9, caps: true }), topMat);
+      const sl = new THREE.Mesh(tubeGeo(THREE, curve, (u, t) => sleeveR(t) * 1.28 * (t < 0.12 ? lerp(0.72, 1, sstep(0, 0.12, t)) : 1), { t0: 0, t1: 0.47, segT: 16, segR: 24, zScale: 0.9, caps: true }), topMat);
       root.add(tagPart(sl, 22));
       const fc = new THREE.CatmullRomCurve3([new THREE.Vector3(side * 0.2, 1.155, 0.003), new THREE.Vector3(side * 0.278, 0.935, 0.01), new THREE.Vector3(side * 0.31, 0.82, 0.016), new THREE.Vector3(side * 0.33, 0.745, 0.02)]);
-      const arm = new THREE.Mesh(tubeGeo(THREE, fc, (u) => lerp(0.041, 0.031, u), { segT: 24, segR: 20, zScale: 0.9, caps: true }), skin);
+      const arm = new THREE.Mesh(tubeGeo(THREE, fc, (u) => lerp(0.036, 0.028, u), { segT: 24, segR: 20, zScale: 0.97, caps: true }), skin);
       root.add(tagPart(arm, 28));
     } else {
-      const sl = new THREE.Mesh(tubeGeo(THREE, curve, (u, t) => sleeveR(t) * k * (t < 0.01 ? 0.84 : 1), { segT: 30, segR: 24, zScale: 0.9 }), topMat);
+      const sl = new THREE.Mesh(tubeGeo(THREE, curve, (u, t) => sleeveR(t) * k * (t < 0.01 ? 0.84 : 1), { segT: 40, segR: 24, zScale: 0.97 }), topMat);
       root.add(tagPart(sl, 22));
       if (turnout) {
         if (top.stripes !== false) {
           [[0.8, 0.845, yellow], [0.845, 0.885, silver], [0.885, 0.93, yellow]].forEach(([a, b, m]) => {
-            root.add(tagPart(new THREE.Mesh(tubeGeo(THREE, curve, (u, t) => sleeveR(t) * k * 1.035, { t0: a, t1: b, segT: 3, segR: 24, zScale: 0.9 }), m), m === yellow ? 78 : 79, true));
+            root.add(tagPart(new THREE.Mesh(tubeGeo(THREE, curve, (u, t) => sleeveR(t) * k * 1.035, { t0: a, t1: b, segT: 3, segR: 24, zScale: 0.97 }), m), m === yellow ? 78 : 79, true));
           });
         }
         const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.04, 24, 1, true), M(THREE, top.color, 0.86, 0, { side: THREE.DoubleSide }));
@@ -1268,7 +1287,7 @@ export function buildCastCharacter(THREE, spec, expression = 'neutral', blushTex
         cuff.rotation.z = side * 0.18;
         root.add(tagPart(cuff, 29 + i));
       } else {
-        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.048, 24), topMat);
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.046, 0.046, 24), topMat);
         cuff.position.set(side * 0.312, 0.8, 0.016);
         cuff.rotation.z = side * 0.18;
         root.add(tagPart(cuff, 29 + i));

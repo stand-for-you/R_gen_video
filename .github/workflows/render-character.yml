@@ -96,10 +96,10 @@ jobs:
           PW_DIR: ${{ github.workspace }}
         run: |
           node character_designs/scripts/render_cast.mjs character_designs/cast/final \
-            "render-cast.html?c=charter_2" "render-cast.html?c=charter_3" "render-cast.html?c=charter_4" \
-            "render-cast.html?c=charter_5" "render-cast.html?c=charter_6" render-lineup.html
+            "render-cast.html?c=charter_1" "render-cast.html?c=charter_2" "render-cast.html?c=charter_3" "render-cast.html?c=charter_4" \
+            "render-cast.html?c=charter_5" "render-cast.html?c=charter_6" render-lineup.html render-environment.html
           mv character_designs/cast/final/render-lineup.png character_designs/cast/final/charter_7.png
-          cp character_designs/final_coded_character.png character_designs/cast/final/charter_1.png
+          mv character_designs/cast/final/render-environment.png character_designs/cast/final/environment.png
 
       - name: Upload rendered character sheets and video
         uses: actions/upload-artifact@v4

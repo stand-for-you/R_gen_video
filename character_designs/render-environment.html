@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Environments — Coded Sunset Sets</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1920px; height: 1080px; background: #ffffff; overflow: hidden; position: relative; }
+    canvas { position: absolute; display: block; }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0';
+    import { PANELS, buildPanel } from './build-environment.js';
+    import { renderWithInkOutlines, makeRenderer } from './cast-render.js';
+    try {
+      // 2x2 grid with thin white gutters, same layout as charter/envoirment.png
+      const PW = 954, PH = 533, GAP = 12;
+      const slots = [[0, 0], [PW + GAP, 0], [0, PH + GAP + 2], [PW + GAP, PH + GAP + 2]];
+      PANELS.forEach((p, i) => {
+        const c = document.createElement('canvas');
+        c.width = PW; c.height = PH;
+        Object.assign(c.style, { left: slots[i][0] + 'px', top: slots[i][1] + 'px', width: PW + 'px', height: PH + 'px' });
+        document.body.appendChild(c);
+        const r = makeRenderer(THREE, c, PW, PH);
+        const scene = buildPanel(THREE, p);
+        const cam = new THREE.PerspectiveCamera(p.cam.fov, PW / PH, 0.1, 400);
+        cam.position.set(...p.cam.pos);
+        cam.lookAt(...p.cam.look);
+        renderWithInkOutlines(THREE, r, scene, cam, PW, PH, 1.3, new THREE.Color(p.bg).getHex());
+      });
+      window.__RENDER_DONE__ = true;
+    } catch (err) {
+      console.error(err);
+      window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+    }
+  </script>
+</body>
+</html>

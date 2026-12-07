@@ -54,8 +54,11 @@
       const renderer = makeRenderer(THREE, document.getElementById('main-canvas'), 1920, 1080);
       const scene = new THREE.Scene();
       addStudioLighting(THREE, scene, true);
-      const camera = orthoCam(THREE, 1920, 1080, 2.15, 0, 0.983);
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), new THREE.ShadowMaterial({ opacity: 0.08 }));
+      const TILT = 0.12; // slight downward view so the floor (and its sun shadows) is visible, like the drawn sheets
+      const camera = orthoCam(THREE, 1920, 1080, 2.15 * Math.cos(TILT), 0, 0.983);
+      camera.position.set(0, 0.983 + 8 * Math.sin(TILT), 8 * Math.cos(TILT));
+      camera.lookAt(0, 0.983, 0);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), new THREE.ShadowMaterial({ opacity: 0.2, color: 0x6b5a50 }));
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.002;
       ground.receiveShadow = true;
@@ -76,6 +79,7 @@
         ch.position.set(x, 0, 0);
         ch.rotation.y = rotY;
         scene.add(ch);
+        ch.traverse((o) => { if (o.isMesh && !o.userData.noOutline && !(o.material && o.material.transparent)) o.castShadow = true; });
       });
 
       /* ---------- expression heads ---------- */
@@ -129,7 +133,7 @@
           sc.add(ch);
           if (shush) {
             const hand = buildShushHand(THREE, s.palette.skin);
-            hand.position.set(0.012, 1.40, 0.215);
+            hand.position.set(0.012, 1.366, 0.228);
             hand.rotation.set(0.15, -0.35, 0.05);
             sc.add(hand);
             const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.32, 24), new THREE.MeshStandardMaterial({ color: s.top.color, roughness: 0.86 }));
@@ -146,7 +150,7 @@
               sc.add(band);
             });
           }
-          const cam = shush ? orthoCam(THREE, 306, 252, 0.25, 0.035, 1.437) : orthoCam(THREE, 306, 252, 0.42, 0.0, 1.59);
+          const cam = shush ? orthoCam(THREE, 306, 252, 0.25, 0.035, 1.418) : orthoCam(THREE, 306, 252, 0.5, 0.0, 1.56);
           renderWithInkOutlines(THREE, r, sc, cam, 306, 252, 1.6, 0xdedad7);
         } else if (ins.type === 'altOutfit') {
           const box = el('div', 'box', { right: '24px', bottom: '20px', width: '312px', height: '258px' });
