@@ -1,0 +1,78 @@
+name: Render Voice & Horror Sound Pack
+
+on:
+  push:
+    branches: [work]
+    paths:
+      - 'voice_pack/**'
+      - '.github/workflows/render-voice-pack.yml'
+  workflow_dispatch:
+    inputs:
+      output_folder:
+        description: 'Output folder name for rendered audio pack'
+        required: false
+        default: 'voice'
+
+jobs:
+  render-voice-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout work branch
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python audio synthesis dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install numpy scipy soundfile
+
+      - name: Ensure FFmpeg is available for MP3 encoding
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 2
+
+      - name: Render complete horror, mystery, jumpscare & BGM pack into voice/
+        run: |
+          OUT="${{ inputs.output_folder || 'voice' }}"
+          rm -rf "$OUT"
+          python3 voice_pack/render_voice_pack.py --out "$OUT" --ffmpeg ffmpeg
+          ls -lh "$OUT"
+          find "$OUT" -type f | wc -l
+
+      - name: Verify rendered audio files are non-empty and valid
+        run: |
+          OUT="${{ inputs.output_folder || 'voice' }}"
+          python3 - << 'PY'
+          import json, os
+          import soundfile as sf
+          from pathlib import Path
+
+          out = Path(os.environ.get("OUT", "voice"))
+          manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["count"] == 46, f"Expected 46 tracks, got {manifest['count']}"
+          for item in manifest["tracks"]:
+              wav_p = out / item["wav"]
+              assert wav_p.exists() and wav_p.stat().st_size > 1000, f"Bad wav: {wav_p}"
+              data, sr = sf.read(str(wav_p))
+              assert sr == 48000 and data.ndim == 2 and data.shape[1] == 2, f"Invalid format: {wav_p}"
+              if item["mp3"]:
+                  mp3_p = out / item["mp3"]
+                  assert mp3_p.exists() and mp3_p.stat().st_size > 1000, f"Bad mp3: {mp3_p}"
+          print(f"VERIFIED ALL {manifest['count']} TRACKS (WAV + MP3) CLEANLY!")
+          PY
+        env:
+          OUT: ${{ inputs.output_folder || 'voice' }}
+
+      - name: Upload rendered voice pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-pack
+          path: ${{ inputs.output_folder || 'voice' }}/
+          retention-days: 30
