@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cast — Coded Character Turnaround Sheet</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1920px; height: 1080px; background: #dbd7d4; overflow: hidden; position: relative;
+      font-family: 'Segoe UI', 'DejaVu Sans', 'Liberation Sans', Arial, Helvetica, sans-serif; }
+    #main-canvas { width: 1920px; height: 1080px; display: block; }
+    .labels { position: absolute; top: 168px; left: 1550px; display: flex; font-size: 18.5px; font-weight: 500;
+      color: #241d1a; text-align: center; letter-spacing: -0.2px; }
+    .labels span { width: 112px; display: inline-block; line-height: 1.15; }
+    .box { position: absolute; border: 3px solid #221b18; background: #dedad7; overflow: hidden; }
+    .box canvas { width: 100%; height: 100%; display: block; }
+    .box-label { position: absolute; z-index: 3; font-weight: 600; color: #221b18; }
+    .free-canvas { position: absolute; z-index: 2; }
+  </style>
+</head>
+<body>
+  <canvas id="main-canvas" width="1920" height="1080"></canvas>
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0';
+    import { buildCastCharacter, buildCastHead, resolveSpec, createBlushTexture, buildShushHand, deepMerge } from './build-cast.js';
+    import { buildPOVHands } from './build-character.js';
+    import { addStudioLighting, renderWithInkOutlines, makeRenderer, orthoCam } from './cast-render.js';
+
+    const BG = 0xdbd7d4;
+    const el = (tag, cls, css = {}, parent = document.body) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      Object.assign(e.style, css);
+      parent.appendChild(e);
+      return e;
+    };
+    function boxCanvas(css, w, h, label) {
+      const box = el('div', 'box', css);
+      const c = el('canvas', '', {}, box);
+      c.width = w; c.height = h;
+      if (label) {
+        const l = el('div', 'box-label', label.css || { top: '6px', right: '11px', fontSize: '27px' }, box);
+        l.innerHTML = label.text;
+      }
+      return c;
+    }
+
+    try {
+      const id = new URLSearchParams(location.search).get('c') || 'charter_2';
+      const spec = await fetch(`./cast/specs/${id}.json`).then((r) => r.json());
+      const sheet = spec.sheet || {};
+      const blush = createBlushTexture(THREE, spec.palette.blush);
+
+      /* ---------- main turnaround ---------- */
+      const renderer = makeRenderer(THREE, document.getElementById('main-canvas'), 1920, 1080);
+      const scene = new THREE.Scene();
+      addStudioLighting(THREE, scene, true);
+      const camera = orthoCam(THREE, 1920, 1080, 2.15, 0, 0.983);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), new THREE.ShadowMaterial({ opacity: 0.08 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.002;
+      ground.receiveShadow = true;
+      ground.userData.noOutline = true;
+      scene.add(ground);
+
+      const poses = [
+        { x: -1.299, rotY: 0 },
+        { x: -0.397, rotY: 0.56 },
+        { x: 0.334, rotY: -Math.PI / 2 },
+        { x: 1.0, rotY: Math.PI },
+      ];
+      const views = sheet.views || [{}, {}, {}, {}];
+      poses.forEach(({ x, rotY }, i) => {
+        const v = views[i] || {};
+        const s = resolveSpec(spec, v.variant);
+        const ch = buildCastCharacter(THREE, s, v.expression || 'neutral', blush);
+        ch.position.set(x, 0, 0);
+        ch.rotation.y = rotY;
+        scene.add(ch);
+      });
+
+      /* ---------- expression heads ---------- */
+      if (sheet.expressions) {
+        const ex = sheet.expressions;
+        const hs = resolveSpec(spec, ex.variant);
+        ex.items.forEach((it, i) => {
+          const h = buildCastHead(THREE, hs, it.expr, { withHair: ex.withHair !== false, blushTex: blush, helmet: false });
+          h.scale.setScalar(ex.scale || 0.462);
+          h.position.set(1.282 + i * 0.224, (ex.y || 1.874), 0);
+          scene.add(h);
+        });
+        const lab = el('div', 'labels', ex.labelCss || {});
+        ex.items.forEach((it) => { el('span', '', {}, lab).innerHTML = it.label; });
+      }
+      renderWithInkOutlines(THREE, renderer, scene, camera, 1920, 1080, 1.45, BG);
+
+      /* ---------- insets ---------- */
+      const insets = sheet.insets || [];
+      for (const ins of insets) {
+        const s = resolveSpec(spec, ins.variant);
+        const sc = new THREE.Scene();
+        addStudioLighting(THREE, sc, false);
+        if (ins.type === 'pov') {
+          const c = boxCanvas({ right: '24px', bottom: '20px', width: '312px', height: '258px' }, 308, 256, { text: ins.label || 'POV' });
+          const r = makeRenderer(THREE, c, 312, 258);
+          const cam = new THREE.PerspectiveCamera(44, 312 / 258, 0.1, 20);
+          cam.position.set(0, 0.02, 0.88);
+          cam.lookAt(0, 0, 0);
+          sc.add(buildPOVHands(THREE, { palette: { hoodie: s.top.color, skin: s.palette.skin } }));
+          renderWithInkOutlines(THREE, r, sc, cam, 312, 258, 1.5, 0xdedad7);
+        } else if (ins.type === 'mini') {
+          const c = boxCanvas({ left: '1647px', top: '19px', width: '252px', height: '322px' }, 246, 316);
+          const r = makeRenderer(THREE, c, 246, 316);
+          [{ x: -0.42, rot: 0.25 }, { x: 0.42, rot: 0.62 }].forEach(({ x, rot }) => {
+            const ch = buildCastCharacter(THREE, s, 'neutral', blush);
+            ch.position.set(x, 0, 0);
+            ch.rotation.y = rot;
+            sc.add(ch);
+          });
+          renderWithInkOutlines(THREE, r, sc, orthoCam(THREE, 246, 316, 2.2, 0, 0.98), 246, 316, 1.1, 0xdedad7);
+        } else if (ins.type === 'shush' || ins.type === 'mimic') {
+          const shush = ins.type === 'shush';
+          const label = shush
+            ? { text: ins.label, css: { top: '14px', right: '0px', fontSize: '24px', fontWeight: 500, background: '#efedea', padding: '2px 8px' } }
+            : null;
+          const c = boxCanvas({ right: '24px', bottom: '20px', width: '312px', height: '258px' }, 306, 252, label);
+          if (!shush) el('div', 'box-label', { right: '26px', top: '764px', fontSize: '25px', fontWeight: 500 }).textContent = ins.label;
+          const r = makeRenderer(THREE, c, 306, 252);
+          const ch = buildCastCharacter(THREE, s, ins.expression || 'neutral', blush, { helmet: !!ins.helmet });
+          sc.add(ch);
+          if (shush) {
+            const hand = buildShushHand(THREE, s.palette.skin);
+            hand.position.set(0.012, 1.40, 0.215);
+            hand.rotation.set(0.15, -0.35, 0.05);
+            sc.add(hand);
+            const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.32, 24), new THREE.MeshStandardMaterial({ color: s.top.color, roughness: 0.86 }));
+            sleeve.position.set(0.09, 1.25, 0.22);
+            sleeve.rotation.z = 0.55;
+            sleeve.userData.objectId = 120;
+            sc.add(sleeve);
+            [[0.0, 0.035, '#f2e02a'], [0.035, 0.06, '#cfccc4']].forEach(([a, b, col], k) => {
+              const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0625, 0.064, b - a, 24), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
+              band.position.set(0.09 + Math.sin(0.55) * (0.12 - a), 1.25 - Math.cos(0.55) * (0.12 - a) * -1 - 0.0, 0.22);
+              band.position.set(0.09 - Math.sin(0.55) * (0.10 - a), 1.25 + Math.cos(0.55) * (0.10 - a), 0.22);
+              band.rotation.z = 0.55;
+              band.userData.objectId = 121 + k;
+              sc.add(band);
+            });
+          }
+          const cam = shush ? orthoCam(THREE, 306, 252, 0.25, 0.035, 1.437) : orthoCam(THREE, 306, 252, 0.42, 0.0, 1.59);
+          renderWithInkOutlines(THREE, r, sc, cam, 306, 252, 1.6, 0xdedad7);
+        } else if (ins.type === 'altOutfit') {
+          const box = el('div', 'box', { right: '24px', bottom: '20px', width: '312px', height: '258px' });
+          el('div', 'box-label', { bottom: '8px', left: '0', width: '100%', textAlign: 'center', fontSize: '22px', fontWeight: 500 }, box).textContent = ins.label;
+          const c = el('canvas', 'free-canvas', { right: '27px', bottom: '23px', width: '306px', height: '420px' });
+          c.width = 306; c.height = 420;
+          const r = makeRenderer(THREE, c, 306, 420, true);
+          const ch = buildCastCharacter(THREE, s, 'neutral', blush);
+          sc.add(ch);
+          renderWithInkOutlines(THREE, r, sc, orthoCam(THREE, 306, 420, 0.98, 0, 1.43), 306, 420, 1.5, 0xdedad7, true);
+        }
+      }
+      window.__RENDER_DONE__ = true;
+    } catch (err) {
+      console.error(err);
+      window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+    }
+  </script>
+</body>
+</html>

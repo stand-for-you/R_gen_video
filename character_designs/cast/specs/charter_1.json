@@ -1,0 +1,62 @@
+{
+ "id": "charter_1",
+ "name": "Leo",
+ "palette": {
+  "outline": "#231a17",
+  "undershirt": "#f0eeec",
+  "drawstring": "#f2efec",
+  "skin": "#df9e71",
+  "skinShadow": "#b6774d",
+  "blush": "#d46c60",
+  "hair": "#3b221b",
+  "eyeIris": "#562818"
+ },
+ "head": {
+  "hair": {
+   "style": "scallop"
+  }
+ },
+ "top": {
+  "type": "hoodie",
+  "color": "#dc312f"
+ },
+ "bottom": {
+  "type": "jeans",
+  "color": "#535d63",
+  "cuff": "#535d63"
+ },
+ "shoes": {
+  "type": "sneaker"
+ },
+ "sheet": {
+  "views": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "expressions": {
+   "withHair": false,
+   "items": [
+    {
+     "expr": "neutral",
+     "label": "Neutral"
+    },
+    {
+     "expr": "scared",
+     "label": "Scared"
+    },
+    {
+     "expr": "uncanny_wide_smile",
+     "label": "Uncanny<br/>Wide Smile"
+    }
+   ]
+  },
+  "insets": [
+   {
+    "type": "pov",
+    "label": "POV"
+   }
+  ]
+ }
+}

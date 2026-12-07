@@ -90,6 +90,17 @@ jobs:
           '
           ./node_modules/ffmpeg-static/ffmpeg -y -framerate 24 -i /tmp/frames/frame_%03d.png -c:v libx264 -pix_fmt yuv420p character_designs/character_2_showcase.mp4
 
+      - name: Render cast character sheets (charter 1-7)
+        env:
+          CHROME: /usr/bin/google-chrome
+          PW_DIR: ${{ github.workspace }}
+        run: |
+          node character_designs/scripts/render_cast.mjs character_designs/cast/final \
+            "render-cast.html?c=charter_2" "render-cast.html?c=charter_3" "render-cast.html?c=charter_4" \
+            "render-cast.html?c=charter_5" "render-cast.html?c=charter_6" render-lineup.html
+          mv character_designs/cast/final/render-lineup.png character_designs/cast/final/charter_7.png
+          cp character_designs/final_coded_character.png character_designs/cast/final/charter_1.png
+
       - name: Upload rendered character sheets and video
         uses: actions/upload-artifact@v4
         with:
@@ -99,3 +110,4 @@ jobs:
             character_designs/final_coded_character_2.png
             character_designs/final_coded_character_2_pov.png
             character_designs/character_2_showcase.mp4
+            character_designs/cast/final/*.png

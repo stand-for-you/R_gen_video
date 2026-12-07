@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cast — Height Line-up</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1920px; height: 1080px; background: #e2e0dd; overflow: hidden; position: relative; }
+    canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="chart" width="1920" height="1080"></canvas>
+  <canvas id="cast" width="1920" height="1080"></canvas>
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0';
+    import { buildCastCharacter, createBlushTexture, deepMerge } from './build-cast.js';
+    import { addStudioLighting, renderWithInkOutlines, makeRenderer, orthoCam } from './cast-render.js';
+    try {
+      const L = await fetch('./cast/specs/lineup.json').then((r) => r.json());
+      const { groundPx, footPx, pxPerUnit } = L.chart;
+
+      /* ---- height chart ---- */
+      const ctx = document.getElementById('chart').getContext('2d');
+      ctx.fillStyle = '#e2e0dd';
+      ctx.fillRect(0, 0, 1920, 1080);
+      const font = "'DejaVu Sans', 'Liberation Sans', Arial, sans-serif";
+      for (let q = 0; q <= 8 * 4 + 3; q++) {
+        const y = groundPx - (q * footPx) / 4;
+        if (y < 0) break;
+        const major = q % 4 === 0;
+        ctx.strokeStyle = major ? '#8f8c89' : '#b4b1ae';
+        ctx.lineWidth = major ? 2.2 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(58, y);
+        ctx.lineTo(1868, y);
+        ctx.stroke();
+        // right-hand ruler ticks
+        ctx.strokeStyle = '#8f8c89';
+        ctx.lineWidth = 1.4;
+        for (let t = 0; t < 4; t++) {
+          const ty = y - (t * footPx) / 16;
+          ctx.beginPath();
+          ctx.moveTo(1862, ty);
+          ctx.lineTo(1862 + (t === 0 ? 14 : 8), ty);
+          ctx.stroke();
+        }
+        if (major && q / 4 <= 7) {
+          const ft = q / 4;
+          ctx.fillStyle = '#6f6c69';
+          ctx.font = `28px ${font}`;
+          const lab = ft >= 4 ? `${ft}'` : String(ft);
+          if (ft > 0) ctx.fillText(lab, 24, y + 10);
+          ctx.fillText(lab, 1882, y + 10);
+        }
+      }
+      ctx.strokeStyle = '#8f8c89';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(1862, 0);
+      ctx.lineTo(1862, groundPx);
+      ctx.stroke();
+
+      /* ---- characters ---- */
+      const renderer = makeRenderer(THREE, document.getElementById('cast'), 1920, 1080, true);
+      const scene = new THREE.Scene();
+      addStudioLighting(THREE, scene, true);
+      const frustumH = 1080 / pxPerUnit;
+      const camY = (groundPx - 540) / pxPerUnit;
+      const camera = orthoCam(THREE, 1920, 1080, frustumH, 0, camY);
+      for (const m of L.members) {
+        let spec = await fetch(`./cast/specs/${m.spec}.json`).then((r) => r.json());
+        if (m.override) spec = deepMerge(spec, m.override);
+        const blush = createBlushTexture(THREE, spec.palette.blush);
+        const ch = buildCastCharacter(THREE, spec, m.expression || 'neutral', blush);
+        ch.scale.setScalar(m.scale);
+        ch.position.set(m.x, 0, 0);
+        ch.rotation.y = m.rotY;
+        scene.add(ch);
+      }
+      renderWithInkOutlines(THREE, renderer, scene, camera, 1920, 1080, 1.6, 0xe2e0dd, true);
+      window.__RENDER_DONE__ = true;
+    } catch (err) {
+      console.error(err);
+      window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+    }
+  </script>
+</body>
+</html>

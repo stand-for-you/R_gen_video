@@ -1,0 +1,84 @@
+{
+ "id": "charter_4",
+ "name": "Marcus",
+ "palette": {
+  "outline": "#231a17",
+  "undershirt": "#3a2a24",
+  "drawstring": "#e9e6e2",
+  "skin": "#8b5233",
+  "skinShadow": "#6a3a22",
+  "blush": "#c9603f",
+  "hair": "#22150f",
+  "eyeIris": "#4a2616"
+ },
+ "head": {
+  "hair": {
+   "style": "curly",
+   "color": "#22150f",
+   "fade": "#4a2c1e"
+  },
+  "noseColor": "#9c5535"
+ },
+ "top": {
+  "type": "hoodie",
+  "color": "#2f5fd6",
+  "pocket": "kangaroo"
+ },
+ "bottom": {
+  "type": "jeans",
+  "color": "#34495e",
+  "cuff": "#6b7f95"
+ },
+ "shoes": {
+  "type": "converse"
+ },
+ "acc": {
+  "backpack": {
+   "color": "#ee8a2c",
+   "strap": "#ee8a2c",
+   "w": 0.18,
+   "h": 0.215,
+   "y": 1.07
+  }
+ },
+ "variants": {
+  "tee": {
+   "top": {
+    "type": "tee",
+    "color": "#f1efeb",
+    "pocket": null
+   }
+  }
+ },
+ "sheet": {
+  "views": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "expressions": {
+   "items": [
+    {
+     "expr": "neutral",
+     "label": "Neutral"
+    },
+    {
+     "expr": "scared",
+     "label": "Scared"
+    },
+    {
+     "expr": "mimic",
+     "label": "Mimic<br/>Horror<br/>Transformation)"
+    }
+   ]
+  },
+  "insets": [
+   {
+    "type": "altOutfit",
+    "label": "Alternate Outfit",
+    "variant": "tee"
+   }
+  ]
+ }
+}

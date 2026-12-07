@@ -1,0 +1,73 @@
+{
+ "id": "charter_6",
+ "name": "Lily",
+ "palette": {
+  "outline": "#231a17",
+  "undershirt": "#f0eeec",
+  "drawstring": "#f2efec",
+  "skin": "#f4c3a1",
+  "skinShadow": "#d39a7c",
+  "blush": "#ec8a84",
+  "hair": "#a9642f",
+  "eyeIris": "#6c7780"
+ },
+ "head": {
+  "hair": {
+   "style": "ponytail",
+   "color": "#a9642f",
+   "tie": "#9b4bc0"
+  },
+  "noseColor": "#ec9a8c",
+  "lashes": 0.6
+ },
+ "top": {
+  "type": "tee",
+  "color": "#e2a23e"
+ },
+ "bottom": {
+  "type": "jeans",
+  "color": "#50739a",
+  "cuff": "#7493b5"
+ },
+ "shoes": {
+  "type": "sneaker"
+ },
+ "acc": {
+  "backpack": {
+   "color": "#b057c8",
+   "bottom": "#3c393c",
+   "strap": "#b057c8",
+   "zip": true,
+   "w": 0.16,
+   "h": 0.19,
+   "y": 1.06
+  }
+ },
+ "sheet": {
+  "views": [
+   {},
+   {
+    "expression": "worried"
+   },
+   {},
+   {}
+  ],
+  "expressions": {
+   "items": [
+    {
+     "expr": "normal",
+     "label": "Normal"
+    },
+    {
+     "expr": "worried",
+     "label": "Worried"
+    },
+    {
+     "expr": "uncanny_wide_eyed_smile",
+     "label": "Uncanny<br/>Wide-Eyed<br/>Smile"
+    }
+   ]
+  },
+  "insets": []
+ }
+}

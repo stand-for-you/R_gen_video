@@ -1,0 +1,69 @@
+{
+ "id": "charter_5",
+ "name": "Ms. Hale",
+ "palette": {
+  "outline": "#231a17",
+  "undershirt": "#f0eeec",
+  "drawstring": "#f2efec",
+  "skin": "#efb592",
+  "skinShadow": "#cc8a6a",
+  "blush": "#e58b7d",
+  "hair": "#b04e28",
+  "eyeIris": "#5b6862"
+ },
+ "head": {
+  "hair": {
+   "style": "bob",
+   "color": "#b04e28"
+  },
+  "lashes": 1,
+  "browColor": "#9a4421",
+  "ears": false
+ },
+ "top": {
+  "type": "sweater",
+  "color": "#3d9a8c"
+ },
+ "bottom": {
+  "type": "slacks",
+  "color": "#3d3e42",
+  "ankleSkin": true,
+  "backPockets": false
+ },
+ "shoes": {
+  "type": "flat"
+ },
+ "acc": {
+  "lanyard": {
+   "color": "#3b2c28"
+  },
+  "clipboard": true
+ },
+ "sheet": {
+  "views": [
+   {},
+   {
+    "expression": "talking"
+   },
+   {},
+   {}
+  ],
+  "expressions": {
+   "items": [
+    {
+     "expr": "stern",
+     "label": "Stern"
+    },
+    {
+     "expr": "counting",
+     "label": "Counting"
+    },
+    {
+     "expr": "eerie_smile",
+     "label": "Eerie<br/>Smile"
+    }
+   ]
+  },
+  "insets": []
+ }
+}

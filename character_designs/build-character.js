@@ -108,7 +108,7 @@ export function createEyeTexture(THREE, irisScale = 1.0, expression = 'neutral')
   return tex;
 }
 
-function createFloorContactShadowTexture(THREE) {
+export function createFloorContactShadowTexture(THREE) {
   const size = 128;
   const c = document.createElement('canvas');
   c.width = size;
@@ -134,7 +134,7 @@ export function createClayMaterial(THREE, colorHex, roughness = 0.85, emissiveHe
   });
 }
 
-function tagPart(mesh, objectId, noNormalOutline = false) {
+export function tagPart(mesh, objectId, noNormalOutline = false) {
   mesh.userData.objectId = objectId;
   mesh.userData.noNormalOutline = noNormalOutline;
   mesh.castShadow = true;
@@ -142,7 +142,7 @@ function tagPart(mesh, objectId, noNormalOutline = false) {
   return mesh;
 }
 
-function makeTubeSeam(THREE, points, radius = 0.0020, colorHex = '#2a1d19') {
+export function makeTubeSeam(THREE, points, radius = 0.0020, colorHex = '#2a1d19') {
   const curve = new THREE.CatmullRomCurve3(points);
   const geo = new THREE.TubeGeometry(curve, 24, radius, 6, false);
   const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex) });
@@ -154,11 +154,11 @@ function makeTubeSeam(THREE, points, radius = 0.0020, colorHex = '#2a1d19') {
 /**
  * Pill-oval skull: straightish vertical temples above (p=2.44), smooth oval jawline & chin below (p=2.05 + 9% taper)
  */
-const HEAD_RX = 0.174;
-const HEAD_RY = 0.225;
-const HEAD_RZ = 0.176;
+export const HEAD_RX = 0.174;
+export const HEAD_RY = 0.225;
+export const HEAD_RZ = 0.176;
 
-function headShapeAt(nx, ny, nz) {
+export function headShapeAt(nx, ny, nz) {
   const r = Math.hypot(nx, ny, nz) || 1;
   const ux = nx / r;
   const uy = ny / r;
@@ -181,7 +181,7 @@ function headShapeAt(nx, ny, nz) {
   return [x, y, z];
 }
 
-function buildSculptedHairGeometry(THREE) {
+export function buildSculptedHairGeometry(THREE) {
   const segU = 180;
   const segV = 48;
   const positions = [];
@@ -266,7 +266,7 @@ function buildSculptedHairGeometry(THREE) {
   return geo;
 }
 
-function buildEyebrowMesh(THREE, hairMat) {
+export function buildEyebrowMesh(THREE, hairMat) {
   // Strongly curved backward along Z (-0.011 ends) so brows wrap temple depth cleanly with zero Side protrusion!
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.035, -0.002, -0.010),
@@ -286,7 +286,7 @@ function buildEyebrowMesh(THREE, hairMat) {
   return g;
 }
 
-function buildHandMesh(THREE, spec, sideSign = 1, baseObjId = 30) {
+export function buildHandMesh(THREE, spec, sideSign = 1, baseObjId = 30) {
   const p = spec.palette;
   const skinMat = createClayMaterial(THREE, p.skin, 0.84);
   const hand = new THREE.Group();
@@ -351,7 +351,7 @@ function buildHandMesh(THREE, spec, sideSign = 1, baseObjId = 30) {
   return hand;
 }
 
-function buildSmoothSleeveGeometry(THREE, side) {
+export function buildSmoothSleeveGeometry(THREE, side) {
   const path = new THREE.CatmullRomCurve3([
     new THREE.Vector3(side * 0.128, 1.302, -0.004),
     new THREE.Vector3(side * 0.210, 1.135, 0.003),
@@ -409,12 +409,12 @@ function buildSmoothSleeveGeometry(THREE, side) {
 }
 
 // ---- Chunky white low-top sneaker (shared footprint for upper + sole) ----
-const SHOE_HEEL = -0.095;
-const SHOE_TOE = 0.178;
-const SHOE_LEN = SHOE_TOE - SHOE_HEEL;
-const SHOE_BASE = 0.026;
+export const SHOE_HEEL = -0.095;
+export const SHOE_TOE = 0.178;
+export const SHOE_LEN = SHOE_TOE - SHOE_HEEL;
+export const SHOE_BASE = 0.026;
 
-function shoeHalfWidth(tz) {
+export function shoeHalfWidth(tz) {
   // tz: 0 = heel, 1 = toe
   const heel = 0.050;
   const ball = 0.064;
@@ -426,7 +426,7 @@ function shoeHalfWidth(tz) {
   return ball - 0.010 * t * t;
 }
 
-function shoeHeight(tz) {
+export function shoeHeight(tz) {
   const sm = (e0, e1, x) => {
     const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
     return t * t * (3 - 2 * t);
@@ -491,7 +491,7 @@ function buildUnifiedSneakerUpperGeometry(THREE) {
   return geo;
 }
 
-function shoeTopY(z) {
+export function shoeTopY(z) {
   const tz = (z - SHOE_HEEL) / SHOE_LEN;
   return SHOE_BASE + shoeHeight(tz);
 }

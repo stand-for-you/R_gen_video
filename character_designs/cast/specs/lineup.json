@@ -1,0 +1,60 @@
+{
+ "id": "charter_7",
+ "name": "Cast height line-up",
+ "chart": {
+  "groundPx": 1010,
+  "footPx": 127.3,
+  "pxPerUnit": 454
+ },
+ "members": [
+  {
+   "spec": "charter_1",
+   "x": -1.639,
+   "scale": 1.0,
+   "rotY": 0.0
+  },
+  {
+   "spec": "charter_4",
+   "x": -0.94,
+   "scale": 1.0,
+   "rotY": 0.18
+  },
+  {
+   "spec": "charter_6",
+   "x": -0.308,
+   "scale": 0.965,
+   "rotY": 0.32,
+   "expression": "worried"
+  },
+  {
+   "spec": "charter_5",
+   "x": 0.339,
+   "scale": 1.0,
+   "rotY": 0.0
+  },
+  {
+   "spec": "charter_3",
+   "x": 1.004,
+   "scale": 1.066,
+   "rotY": 0.0
+  },
+  {
+   "spec": "charter_2",
+   "x": 1.661,
+   "scale": 1.066,
+   "rotY": 0.0,
+   "override": {
+    "top": {
+     "nameTag": "REYES",
+     "lowerPockets": true
+    },
+    "bottom": {
+     "kneePads": true
+    },
+    "acc": {
+     "scba": null
+    }
+   }
+  }
+ ]
+}

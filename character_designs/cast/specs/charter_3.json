@@ -1,0 +1,106 @@
+{
+ "id": "charter_3",
+ "name": "Captain Reyes",
+ "palette": {
+  "outline": "#231a17",
+  "undershirt": "#f2f0ec",
+  "drawstring": "#f2efec",
+  "skin": "#c4895c",
+  "skinShadow": "#9a6440",
+  "blush": "#d9786a",
+  "hair": "#3b2417",
+  "eyeIris": "#4f2a19"
+ },
+ "head": {
+  "hair": {
+   "style": "neat"
+  },
+  "mustache": true
+ },
+ "top": {
+  "type": "uniform",
+  "color": "#25304d",
+  "nameTag": "REYES",
+  "badge": true,
+  "backText": "FIRE|DEPT."
+ },
+ "bottom": {
+  "type": "slacks",
+  "color": "#243150",
+  "belt": true,
+  "backPockets": false,
+  "hemY": 0.1
+ },
+ "shoes": {
+  "type": "boot"
+ },
+ "variants": {
+  "turnout": {
+   "head": {
+    "helmet": {
+     "color": "#c8952f",
+     "shieldColor": "#2a2a2c",
+     "shieldStyle": "bars",
+     "shieldInk": "#e8c42e",
+     "sideReflectors": true,
+     "ribDark": 0.82
+    }
+   },
+   "top": {
+    "type": "turnout",
+    "color": "#c99334",
+    "nameTag": "REYES",
+    "badge": false,
+    "backText": null,
+    "chestPocket": "right",
+    "lowerPockets": true
+   },
+   "bottom": {
+    "type": "turnout",
+    "color": "#c99334",
+    "belt": false,
+    "kneePads": true,
+    "cargo": true
+   },
+   "shoes": {
+    "type": "fireboot"
+   }
+  }
+ },
+ "sheet": {
+  "views": [
+   {},
+   {
+    "variant": "turnout"
+   },
+   {
+    "variant": "turnout"
+   },
+   {}
+  ],
+  "expressions": {
+   "items": [
+    {
+     "expr": "neutral",
+     "label": "Neutral"
+    },
+    {
+     "expr": "scared",
+     "label": "Scared"
+    },
+    {
+     "expr": "uncanny_wide_smile",
+     "label": "Uncanny<br/>Wide Smile"
+    }
+   ]
+  },
+  "insets": [
+   {
+    "type": "mimic",
+    "label": "MIMIC HORROR",
+    "variant": "turnout",
+    "expression": "mimic"
+   }
+  ]
+ }
+}

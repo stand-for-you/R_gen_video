@@ -1,0 +1,62 @@
+{
+ "id": "charter_2",
+ "name": "Engine 7 Firefighter",
+ "palette": {
+  "outline": "#231a17",
+  "undershirt": "#f0eeec",
+  "drawstring": "#f2efec",
+  "skin": "#b47448",
+  "skinShadow": "#8d5634",
+  "blush": "#d06a55",
+  "hair": "#3a2418",
+  "eyeIris": "#5a2e1a"
+ },
+ "head": {
+  "hair": {
+   "style": "neat"
+  },
+  "mustache": true,
+  "helmet": {
+   "color": "#232326",
+   "shieldColor": "#c8302c",
+   "shieldTop": "ENGINE",
+   "shieldNumber": "7"
+  }
+ },
+ "top": {
+  "type": "turnout",
+  "color": "#d49a35",
+  "chestPocket": "right"
+ },
+ "bottom": {
+  "type": "turnout",
+  "color": "#d49a35",
+  "cargo": true
+ },
+ "shoes": {
+  "type": "boot"
+ },
+ "acc": {
+  "scba": {
+   "tank": "#f0efec",
+   "strap": "#2c2a2c"
+  }
+ },
+ "sheet": {
+  "views": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "insets": [
+   {
+    "type": "mini"
+   },
+   {
+    "type": "shush",
+    "label": "CLOSE-UP"
+   }
+  ]
+ }
+}
