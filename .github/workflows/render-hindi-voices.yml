@@ -1,0 +1,89 @@
+name: Render Hindi Character Voices
+
+on:
+  push:
+    branches: [work]
+    paths:
+      - 'hindi_voices/**'
+      - '.github/workflows/render-hindi-voices.yml'
+  workflow_dispatch:
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      characters: ${{ steps.ids.outputs.characters }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ids
+        run: echo "characters=$(jq -c '[.characters[].id]' hindi_voices/cast.json)" >> "$GITHUB_OUTPUT"
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        character: ${{ fromJson(needs.plan.outputs.characters) }}
+    env:
+      HF_HOME: ${{ github.workspace }}/.hf
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg (with rubberband)
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          ffmpeg -hide_banner -filters | grep rubberband
+
+      - name: Install CPU PyTorch + Indic Parler-TTS
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install git+https://github.com/huggingface/parler-tts.git soundfile numpy
+
+      - name: Cache Indic Parler-TTS model
+        uses: actions/cache@v4
+        with:
+          path: .hf
+          key: indic-parler-tts-v1
+
+      - name: Render ${{ matrix.character }}
+        run: python hindi_voices/generate.py --character "${{ matrix.character }}" --out build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hindi-${{ matrix.character }}
+          path: build/
+          retention-days: 7
+
+  merge:
+    needs: render
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install soundfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hindi-*
+          path: 09_hindi_character_voices
+          merge-multiple: true
+      - name: Build manifest + README and verify every clip
+        run: |
+          mkdir -p 09_hindi_character_voices/_tools
+          cp hindi_voices/cast.json hindi_voices/generate.py 09_hindi_character_voices/_tools/
+          python hindi_voices/build_manifest.py 09_hindi_character_voices
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hindi-character-voices
+          path: 09_hindi_character_voices/
+          retention-days: 30

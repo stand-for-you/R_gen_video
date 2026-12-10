@@ -1,0 +1,121 @@
+{
+  "_note": "Hindi horror cast. Each character keeps ONE Indic Parler-TTS speaker so the voice stays consistent; the emotion lives in the description. fx: optional ffmpeg post filter (pitch etc). Add lines and re-run generate.py - existing files are skipped.",
+  "characters": [
+    {
+      "id": "01_dadi",
+      "name": "Dadi (grandmother)",
+      "speaker": "Rani",
+      "base": "Rani speaks in an old, slightly hoarse, low-pitched voice at a slow pace, very close to the microphone with clear audio quality.",
+      "lines": [
+        ["warning", "Narration", "बेटा… सूरज ढलने के बाद पीपल के पेड़ के पास मत जाना। वहाँ कोई रहता है।", "in a serious, hushed, warning tone"],
+        ["fear", "Fear", "हे भगवान… वो वापस आ गई है… दरवाज़ा बंद करो, जल्दी!", "in a frightened, trembling, breathless voice"],
+        ["sad", "Sad", "उस रात के बाद… मेरी बेटी कभी वापस नहीं आई।", "in a very sad, sorrowful voice, almost crying"],
+        ["happy_laugh", "Happy", "हाहाहा… अरे पगले, डर गया क्या? ये तो बस बिल्ली थी। हाहाहा!", "in a warm, happy, laughing voice"]
+      ]
+    },
+    {
+      "id": "02_aarav_hero",
+      "name": "Aarav (young man, main character)",
+      "speaker": "Rohit",
+      "base": "Rohit speaks in a young male voice with a moderate pace, close to the microphone with clear audio quality.",
+      "lines": [
+        ["fear", "Fear", "कौन है वहाँ? जवाब दो… मुझे पता है कोई अंदर है।", "in a scared, shaky, whispering voice"],
+        ["surprise", "Surprise", "ये… ये क्या था? तुमने भी देखा ना? वो अभी खिड़की के पास खड़ा था!", "in a shocked, surprised, fast voice"],
+        ["anger", "Anger", "बस! बहुत हो गया! अब मैं ये खेल और नहीं खेलूँगा!", "in a loud, angry, shouting voice"],
+        ["happy_laugh", "Happy", "हाहाहा! यार तू सच में डर गया? मैं ही था, पागल! हाहाहा!", "in a cheerful, happy, laughing voice"],
+        ["panic", "Command", "भागो! पीछे मत देखना! बस भागते रहो!", "in an urgent, panicked, shouting voice at a very fast pace"]
+      ]
+    },
+    {
+      "id": "03_meera_heroine",
+      "name": "Meera (young woman)",
+      "speaker": "Divya",
+      "base": "Divya speaks in a young female voice at a moderate pace, close to the microphone with clear audio quality.",
+      "lines": [
+        ["fear", "Fear", "आरव… मुझे डर लग रहा है। कोई मेरा नाम पुकार रहा है।", "in a frightened, trembling, soft voice"],
+        ["crying", "Sad", "प्लीज़… मुझे यहाँ से ले चलो… मैं अब और नहीं सह सकती।", "in a sad, crying, broken voice"],
+        ["surprise", "Surprise", "क्या? ये तस्वीर तो पचास साल पुरानी है… और इसमें मैं हूँ!", "in a shocked, surprised voice"],
+        ["happy_laugh", "Happy", "हाहाहा… तुम्हारा चेहरा देखो! कितने डरपोक हो तुम! हाहाहा!", "in a happy, playful, laughing voice"]
+      ]
+    },
+    {
+      "id": "04_chhoti_ladki_child",
+      "name": "Chhoti (ghost child)",
+      "speaker": "Divya",
+      "base": "Divya speaks in a soft, high-pitched, childlike voice at a slow pace, close to the microphone with clear audio quality.",
+      "fx": "rubberband=pitch=1.22:formant=preserved",
+      "lines": [
+        ["sweet", "Happy", "दीदी… मेरे साथ खेलोगी? हम छुपन-छुपाई खेलेंगे। हीहीही…", "in a sweet, innocent, happy voice with a little giggle"],
+        ["sad", "Sad", "दरवाज़ा खोलो ना… बाहर बहुत ठंड है… मुझे अंदर आना है।", "in a sad, pleading, whispering voice"],
+        ["creepy", "Neutral", "मैं तो हमेशा से यहीं थी… तुम्हारे बिस्तर के नीचे।", "in a flat, emotionless, eerie voice"]
+      ]
+    },
+    {
+      "id": "05_chudail_witch",
+      "name": "Chudail (witch spirit)",
+      "speaker": "Rani",
+      "base": "Rani speaks in a raspy, low-pitched female voice at a slow pace, close to the microphone with clear audio quality.",
+      "fx": "rubberband=pitch=0.88,aecho=0.8:0.6:60|120:0.25|0.15",
+      "lines": [
+        ["anger", "Anger", "तुमने मेरी हवेली में कदम रखा… अब तुम यहाँ से कभी नहीं जाओगे!", "in a furious, angry, hissing voice"],
+        ["evil_laugh", "Happy", "हाहाहाहा… हाहाहाहा… कोई नहीं बचेगा… कोई नहीं!", "in an evil, mocking, laughing voice"],
+        ["whisper", "Neutral", "पीछे मुड़ो… मैं यहीं हूँ… तुम्हारे बिल्कुल पीछे।", "in a slow, quiet, sinister whisper"]
+      ]
+    },
+    {
+      "id": "06_pishach_demon",
+      "name": "Pishach (demon)",
+      "speaker": "Aman",
+      "base": "Aman speaks in a very deep, low-pitched male voice at a slow pace, close to the microphone with clear audio quality.",
+      "fx": "rubberband=pitch=0.72,aecho=0.8:0.7:40|90:0.35|0.2,acrusher=bits=12:mix=0.15",
+      "lines": [
+        ["command", "Command", "यह शरीर अब मेरा है। निकल जाओ!", "in a commanding, powerful, menacing voice"],
+        ["evil_laugh", "Happy", "हाहाहाहा… तुम्हारा भगवान तुम्हें नहीं बचा सकता। हाहाहा!", "in a deep, evil, laughing voice"],
+        ["anger", "Anger", "मेरा नाम मत लो! वरना तुम्हारा पूरा परिवार जलेगा!", "in a furious, roaring, angry voice"]
+      ]
+    },
+    {
+      "id": "07_pujari_priest",
+      "name": "Pandit ji (old priest)",
+      "speaker": "Rohit",
+      "base": "Rohit speaks in a calm, deep, mature male voice at a slow pace, close to the microphone with clear audio quality.",
+      "fx": "rubberband=pitch=0.92:formant=preserved",
+      "lines": [
+        ["calm", "Narration", "ॐ नमः शिवाय… इस घर में कोई अतृप्त आत्मा है। उसे शांति चाहिए।", "in a calm, steady, spiritual voice"],
+        ["fear", "Fear", "ये साधारण आत्मा नहीं है… ये बहुत पुरानी है… हमें अभी यहाँ से निकलना होगा।", "in a nervous, fearful, hushed voice"],
+        ["command", "Command", "हवन की अग्नि बुझनी नहीं चाहिए! कोई इस घेरे से बाहर नहीं जाएगा!", "in a firm, loud, commanding voice"]
+      ]
+    },
+    {
+      "id": "08_inspector",
+      "name": "Inspector Rathore",
+      "speaker": "Aman",
+      "base": "Aman speaks in a confident, firm male voice at a moderate pace, close to the microphone with clear audio quality.",
+      "lines": [
+        ["serious", "News", "पिछले दस सालों में इस हवेली से सात लोग गायब हुए हैं। एक की भी लाश नहीं मिली।", "in a serious, matter-of-fact voice"],
+        ["anger", "Anger", "मुझसे झूठ मत बोलो! उस रात तुम वहाँ क्या कर रहे थे?", "in an angry, strict, interrogating voice"],
+        ["laugh", "Happy", "हाहा… भूत? इस ज़माने में भी लोग भूतों पर यकीन करते हैं? हाहाहा!", "in an amused, mocking, laughing voice"]
+      ]
+    },
+    {
+      "id": "09_narrator_male",
+      "name": "Narrator (male)",
+      "speaker": "Rohit",
+      "base": "Rohit speaks in a deep, smooth male voice at a slow pace, close to the microphone with very clear audio quality.",
+      "lines": [
+        ["hook", "Narration", "उस रात गाँव में कोई नहीं सोया… क्योंकि हवेली से फिर वही आवाज़ आई थी।", "in a dark, mysterious, suspenseful storytelling voice"],
+        ["ending", "Narration", "और आज भी… अगर आप आधी रात को वहाँ से गुज़रें… तो कोई आपका नाम पुकारता है।", "in a slow, eerie, suspenseful storytelling voice"]
+      ]
+    },
+    {
+      "id": "10_narrator_female",
+      "name": "Narrator (female)",
+      "speaker": "Divya",
+      "base": "Divya speaks in a calm, smooth female voice at a slow pace, close to the microphone with very clear audio quality.",
+      "lines": [
+        ["hook", "Narration", "ये कहानी सच्ची है… और इसे अकेले मत सुनना।", "in a soft, mysterious, suspenseful storytelling voice"],
+        ["ending", "Narration", "कुछ दरवाज़े कभी नहीं खुलने चाहिए… और कुछ आवाज़ों का जवाब कभी नहीं देना चाहिए।", "in a slow, haunting storytelling voice"]
+      ]
+    }
+  ]
+}
