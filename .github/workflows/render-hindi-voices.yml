@@ -28,7 +28,15 @@ jobs:
         character: ${{ fromJson(needs.plan.outputs.characters) }}
     env:
       HF_HOME: ${{ github.workspace }}/.hf
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
     steps:
+      - name: Check Hugging Face token (model is gated)
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::Add repo secret HF_TOKEN (a Hugging Face read token from an account that accepted the terms at https://huggingface.co/ai4bharat/indic-parler-tts)"
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
