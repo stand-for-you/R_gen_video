@@ -84,7 +84,7 @@ def main():
     from transformers import AutoTokenizer
     torch.set_num_threads(os.cpu_count() or 2)
     print("loading", MODEL, flush=True)
-    model = ParlerTTSForConditionalGeneration.from_pretrained(MODEL, low_cpu_mem_usage=True).eval()
+    model = ParlerTTSForConditionalGeneration.from_pretrained(MODEL).eval()
     tok = AutoTokenizer.from_pretrained(MODEL)
     dtok = AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path)
     sr = model.config.sampling_rate
