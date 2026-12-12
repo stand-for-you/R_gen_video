@@ -1,0 +1,4 @@
+story: The Beast of Christmas Past
+source: stand-for-you/video_gen@new-krampus
+commit: 68b8cf2
+file_prefix: Beast_of_Christmas_Past
